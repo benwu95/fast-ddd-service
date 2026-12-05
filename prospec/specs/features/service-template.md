@@ -1,7 +1,7 @@
 ---
 feature: service-template
 status: active
-last_updated: 2026-11-08
+last_updated: 2026-12-05
 story_count: 10
 req_count: 14
 ---
@@ -101,6 +101,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 生成服務並執行通用 tests，THEN 不需 billing／notification fixtures 即可收集／執行，服務可擴充自己的業務 tests，runtime 公開行為有測試。
 - WHEN 未指定 coverage 或選擇 80–100，THEN 預設 80，較高值於 update／recopy 後保留；79／101 等範圍外拒絕，不以略過測試／排除 runtime 達門檻。
 - WHEN 執行 standalone hooks 或 CI，THEN hooks 跑服務根的靜態／lock，CI 跑完整 make check，含 strict typing、分層、schema、tests、coverage；必要工具缺失失敗。
+- WHEN 以 git 或 path kernel 來源產生服務、安裝相依並將檔案加入 Git 後第一次執行 `uv run --frozen pre-commit run --all-files`，THEN 回傳 0 且 `git diff --exit-code` 回傳 0；hooks 設定不為此排除生成檔，框架 CI 以生成驗收測試檢查。
 
 ---
 
@@ -275,6 +276,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-05 | fix-first-run-pre-commit | MODIFIED REQ-TEMPLATE-005 | REQ-TEMPLATE-005 |
 | 2026-11-08 | add-fast-ddd-recipes | ADDED REQ-TEMPLATE-013; ADDED REQ-TEMPLATE-014 | REQ-TEMPLATE-013, REQ-TEMPLATE-014 |
 | 2026-10-24 | render-utcdatetime-in-migrations | MODIFIED REQ-TEMPLATE-002 | REQ-TEMPLATE-002 |
 | 2026-10-20 | add-fast-ddd-service-skill | ADDED REQ-TEMPLATE-009; ADDED REQ-TEMPLATE-010; ADDED REQ-TEMPLATE-011; ADDED REQ-TEMPLATE-012; MODIFIED REQ-TEMPLATE-001; MODIFIED REQ-TEMPLATE-008 | REQ-TEMPLATE-009, REQ-TEMPLATE-010, REQ-TEMPLATE-011, REQ-TEMPLATE-012, REQ-TEMPLATE-001, REQ-TEMPLATE-008 |

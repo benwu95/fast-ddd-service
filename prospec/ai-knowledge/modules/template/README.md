@@ -38,7 +38,7 @@
 
 ## Modification Guide
 
-1. 改外層預設 → `template/` → generator 同步 example → root `make check`。
+1. 改外層預設 → `template/` → generator 同步 example → root `make check`（含生成服務首次 pre-commit）。
 2. 改初始化規則 → copier.yml → 兩版更新／刪除重建／migration tests。
 3. 改 runtime 測試 → `template/tests/runtime/`；維持舊 cases 的 `runtime_cases.json` 對照。
 4. 改 drift → checker／snapshot owner → committed 差異、退役路徑與 dirty refusal 分別驗證；新增／退役骨架先更新 ownership 清單。

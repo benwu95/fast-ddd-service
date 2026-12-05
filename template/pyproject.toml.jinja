@@ -31,4 +31,4 @@ fast-ddd-kernel = { workspace = true }
 fast-ddd-kernel = { path = {{ kernel_path | to_json }} }
 {% else %}
 fast-ddd-kernel = { git = {{ kernel_git_url | to_json }}, tag = {{ ('v' ~ kernel_version) | to_json }}, subdirectory = "kernel" }
-{% endif %}
+{% endif -%}

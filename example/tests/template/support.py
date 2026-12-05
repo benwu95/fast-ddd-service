@@ -1,4 +1,5 @@
 import os
+import shutil
 import subprocess
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -60,6 +61,31 @@ def git(cwd: Path, *arguments: str) -> str:
         "maintenance.auto=false",
         *arguments,
     ).stdout.strip()
+
+
+def service_copy(generated_service: Path, destination: Path) -> Path:
+    shutil.copytree(
+        generated_service,
+        destination,
+        symlinks=True,
+        ignore=shutil.ignore_patterns(
+            ".venv",
+            "__pycache__",
+            ".coverage",
+            ".coverage.*",
+            ".pytest_cache",
+            ".ruff_cache",
+            ".import_linter_cache",
+        ),
+    )
+    (destination / ".venv").symlink_to(generated_service / ".venv", target_is_directory=True)
+    git(destination, "init", "-b", "main")
+    return destination
+
+
+def venv_entries(service: Path) -> set[str]:
+    packages = next((service / ".venv/lib").glob("python*/site-packages"))
+    return {path.name for path in packages.iterdir() if path.name != "__pycache__"}
 
 
 class QuietGitHandler(SimpleHTTPRequestHandler):

@@ -59,7 +59,7 @@ def revision_service(
         source, "rev-parse", OLD_REVISION
     )
     answers["_src_path"] = str(source)
-    (service / ".copier-answers.yml").write_text(yaml.safe_dump(answers, sort_keys=False) + "\n")
+    (service / ".copier-answers.yml").write_text(yaml.safe_dump(answers, sort_keys=False))
     assert (service / "pyproject.toml").read_bytes() == (
         generated_service / "pyproject.toml"
     ).read_bytes()

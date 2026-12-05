@@ -38,7 +38,7 @@ Add this only when the user asks for code shared by the core of several bounded 
      app.adapter
      app.core
 +    app.lib
- 
+
  [importlinter:contract:core]
  name = Core has no framework, kernel adapter/port, or settings dependencies
  type = forbidden

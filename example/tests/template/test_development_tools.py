@@ -4,7 +4,7 @@ from pathlib import Path
 import yaml
 from copier import run_copy
 
-from tests.template.support import ROOT, run
+from tests.template.support import ROOT, git, run, service_copy, venv_entries
 
 KERNEL_VERSION_SCRIPT = "template/.agents/skills/fast-ddd/scripts/check_kernel_version.py"
 
@@ -88,3 +88,45 @@ def test_standalone_ruff_skips_the_skill_reference_copy(
     for command in (("check", "."), ("format", "--check", ".")):
         result = run(tmp_path, sys.executable, "-m", "ruff", *command, check=False)
         assert result.returncode == 1, result.stdout + result.stderr
+
+
+def test_first_pre_commit_run_leaves_the_service_unchanged(
+    generated_service: Path, tmp_path: Path
+) -> None:
+    before = venv_entries(generated_service)
+    service = service_copy(generated_service, tmp_path / "service")
+    git(service, "add", "--all", "--", ".", ":(exclude).venv")
+
+    hooks = run(
+        service,
+        "uv",
+        "run",
+        "--frozen",
+        "pre-commit",
+        "run",
+        "--all-files",
+        check=False,
+        timeout=300,
+    )
+
+    assert hooks.returncode == 0, hooks.stdout + hooks.stderr
+    changed = run(service, "git", "diff", "--stat", "--exit-code", check=False)
+    assert changed.returncode == 0, changed.stdout
+    # A clean run alone cannot tell fixed content from hooks that no longer see the files.
+    corrupted: set[str] = set()
+    for name in git(service, "ls-files", "-z").split("\0"):
+        path = service / name
+        if name and not path.is_symlink() and b"\0" not in path.read_bytes():
+            path.write_bytes(path.read_bytes() + b" \n\n")
+            corrupted.add(name)
+    for hook in ("trailing-whitespace", "end-of-file-fixer"):
+        fixed = run(
+            service, "uv", "run", "--frozen", "pre-commit", "run", hook, "--all-files", check=False
+        )
+        assert fixed.returncode == 1, fixed.stdout + fixed.stderr
+        assert {
+            line.removeprefix("Fixing ")
+            for line in fixed.stdout.splitlines()
+            if line.startswith("Fixing ")
+        } == corrupted
+    assert venv_entries(generated_service) == before

@@ -276,7 +276,7 @@ template/
 
 - `.agents/` — 66 files: `.md`
 - `.claude/` — 66 files: `.md`
-- `prospec/` — 43 files: `.md`, `.yaml`, `(no extension)`
+- `prospec/` — 44 files: `.md`, `.yaml`, `(no extension)`
 - `example/.agents/skills/fast-ddd/references/recipes/` — 7 files: `.md`
 - `example/.agents/skills/fast-ddd/references/workflows/` — 7 files: `.md`
 - `template/.agents/skills/fast-ddd/references/recipes/` — 7 files: `.md`
@@ -297,5 +297,5 @@ template/
 
 | Metric | Value |
 |--------|-------|
-| Total files | 609 |
+| Total files | 610 |
 | Directory Tree depth | 10 |

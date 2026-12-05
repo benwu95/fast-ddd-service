@@ -1,10 +1,9 @@
 import re
-import shutil
 from pathlib import Path
 
 import pytest
 
-from tests.template.support import ROOT, git, isolated_environment, run
+from tests.template.support import ROOT, isolated_environment, run, service_copy, venv_entries
 
 RECIPE = ROOT / "template/.agents/skills/fast-ddd/references/recipes/app-lib.md"
 LIB_MODULE = """def slug(text: str) -> str:
@@ -40,26 +39,6 @@ def recipe_patch() -> str:
     return blocks[0]
 
 
-def service_copy(generated_service: Path, destination: Path) -> Path:
-    shutil.copytree(
-        generated_service,
-        destination,
-        symlinks=True,
-        ignore=shutil.ignore_patterns(
-            ".venv",
-            "__pycache__",
-            ".coverage",
-            ".coverage.*",
-            ".pytest_cache",
-            ".ruff_cache",
-            ".import_linter_cache",
-        ),
-    )
-    (destination / ".venv").symlink_to(generated_service / ".venv", target_is_directory=True)
-    git(destination, "init", "-b", "main")
-    return destination
-
-
 def add_lib_module(service: Path) -> None:
     (service / "app/lib").mkdir()
     (service / "app/lib/__init__.py").write_text("")
@@ -67,11 +46,6 @@ def add_lib_module(service: Path) -> None:
     (service / "tests/lib").mkdir()
     (service / "tests/lib/__init__.py").write_text("")
     (service / "tests/lib/test_text.py").write_text(LIB_TEST)
-
-
-def venv_entries(service: Path) -> set[str]:
-    packages = next((service / ".venv/lib").glob("python*/site-packages"))
-    return {path.name for path in packages.iterdir() if path.name != "__pycache__"}
 
 
 @pytest.mark.parametrize("generated_service", ["path"], indirect=True)

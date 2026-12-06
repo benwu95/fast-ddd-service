@@ -11,6 +11,7 @@ import yaml
 from copier import run_copy
 from copier.errors import CopierError
 
+PROSPEC_PATH = "prospec"
 REFERENCE_COPY = PurePosixPath("template/.agents/skills/fast-ddd/references/example")
 REFERENCE_SOURCES = (
     "app/core/billing",
@@ -69,7 +70,17 @@ def snapshot_repository(source: Path, destination: Path) -> Path:
     source, destination = source.resolve(strict=True), destination.resolve()
     if destination.is_relative_to(source):
         raise ValueError("snapshot destination must be outside the source repository")
-    names = _git(source, "ls-files", "--cached", "--others", "--exclude-standard", "-z")
+    names = _git(
+        source,
+        "ls-files",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "-z",
+        "--",
+        ".",
+        f":(exclude){PROSPEC_PATH}",
+    )
     destination.mkdir()
     links: list[Path] = []
     for name in names.split("\0"):

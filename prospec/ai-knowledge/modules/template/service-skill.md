@@ -1,0 +1,45 @@
+# Service Skill
+
+> 服務內 `fast-ddd` skill 的 template 來源：recipe、example 參考副本與 kernel 版本檢查。
+
+<!-- prospec:module-readme-format 2026-09-01 -->
+
+<!-- prospec:auto-start -->
+
+## Key Files
+
+| File | Purpose |
+|------|---------|
+| `template/.agents/skills/` | 服務內 skill（目前為 `fast-ddd/`）；`template/.claude/skills` 是指向整個 `../.agents/skills` 的 symlink |
+| `template/.agents/skills/fast-ddd/` | SKILL.md 索引、`references/`（workflows、rules、decisions、example 副本）與 `scripts/check_kernel_version.py` |
+| `template/.agents/skills/fast-ddd/references/recipes/` | 八份非預設功能 recipe，SKILL.md 的 Recipes 表索引 |
+| `example/tests/template/test_service_skill_contract.py` | skill 結構、引用與參考副本檢查 |
+| `example/tests/template/test_kernel_version_check.py` | 版本檢查腳本的行為與 `make` 介面 |
+
+## Public API
+
+- `make template-references`（`--sync-references`）— 產生參考副本、recopy example、登記 ownership。
+- 服務的 `make kernel-version` — `check_kernel_version.py` 比對 SKILL.md 的 `Kernel version`／`Kernel lock` 與 lock，是服務 `make check` 的第一步。
+
+## Dependencies
+
+**Depends on:** template 的 Copier 生成；`scripts/check_template.py` 的 `REFERENCE_SOURCES` 決定 example 參考副本的來源檔。
+**Used by:** 生成服務內的 agent host（Claude、Codex、agy 經 `.agents/skills`）；服務的 `make check`。
+
+## Modification Guide
+
+1. 改服務 skill → `template/.agents/skills/` → `make template-references`（同步副本、recopy example、ownership）→ `test_service_skill_contract.py` 的結構與引用檢查；symlink 由 `_preserve_symlinks` 保留。answers 的 `_commit` 變動不提交。
+2. 改 recipe → 只引用參考副本已有的測試名稱，kernel 呼叫寫出所屬模組；改 `.importlinter` 時同步 `app-lib.md` 的 diff；改 `alembic.ini`、`alembic/env.py`、`ruff.toml`、`.pre-commit-config.yaml`、`models.py` 或 `tests/runtime/` 時重產 `brownfield-migration.md` 的 diff。
+3. 改版本檢查 → `check_kernel_version.py` → `test_kernel_version_check.py`（含經 `make` 執行與非 UTF-8 locale）；腳本不在服務 lint 範圍，由根目錄 `tooling` 明確傳入 ruff 與 pyright。
+
+## Pitfalls
+
+- Copier 9.19.1 update 會刪除 template 退役的追蹤檔，服務修改過也無衝突（如 `.claude/settings.json`）；服務已有實體 `.claude/skills` 目錄時 update 失敗。
+- 複製產物做 update 測試時保留 symlink（`copytree(symlinks=True)`），否則 `.claude/skills` 被展開成目錄。
+- `make` 在 recipe 失敗時一律 exit 2，skill 以失敗訊息前綴判斷版本不一致；`-d kernel_version` 覆寫只供框架測試，服務以覆寫值建立後 update 會在 SKILL.md 產生衝突。
+- template 的 `ruff.toml` 排除 `.agents`；參考副本不進服務的 ruff、pyright、pytest、coverage 與 import-linter。
+
+<!-- prospec:auto-end -->
+
+<!-- prospec:user-start -->
+<!-- prospec:user-end -->

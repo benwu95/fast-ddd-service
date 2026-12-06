@@ -1,16 +1,34 @@
+import os
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 import yaml
 from copier import run_copy
 
-from tests.template.support import ROOT, git, run, service_copy, venv_entries
+from scripts.check_template import PROSPEC_PATH
+from tests.template.support import (
+    ROOT,
+    git,
+    isolated_environment,
+    run,
+    service_copy,
+    venv_entries,
+)
 
 KERNEL_VERSION_SCRIPT = "template/.agents/skills/fast-ddd/scripts/check_kernel_version.py"
 
 
 def test_framework_check_runs_template_tools_and_drift() -> None:
-    for target in ("tooling", "template-check", "template-ownership", "template-references"):
+    targets = (
+        "tooling",
+        "merge-conflict",
+        "template-check",
+        "template-ownership",
+        "template-references",
+    )
+    for target in targets:
         result = run(ROOT, "make", "-n", target, check=False)
         assert result.returncode == 0, result.stdout + result.stderr
     commands = run(ROOT, "make", "-n", "check").stdout.splitlines()
@@ -23,7 +41,7 @@ def test_framework_check_runs_template_tools_and_drift() -> None:
         f"ruff format --check scripts template {KERNEL_VERSION_SCRIPT}",
         f"ruff check scripts template {KERNEL_VERSION_SCRIPT}",
         f"pyright --project example/pyrightconfig.json scripts {KERNEL_VERSION_SCRIPT}",
-        "pre-commit run check-merge-conflict --all-files",
+        'pre-commit run check-merge-conflict --files"',
         "python scripts/check_versions.py",
         "coverage run -m pytest",
         "python scripts/check_template.py --snapshot",
@@ -40,11 +58,54 @@ def test_framework_check_runs_template_tools_and_drift() -> None:
         for index, line in enumerate(commands)
         if line.endswith("python -I .agents/skills/fast-ddd/scripts/check_kernel_version.py")
     ]
+    (gate,) = positions[3]
+    assert commands[gate].startswith("bash -o pipefail -c ")
+    assert "git ls-files -z -- ':(exclude)prospec' | xargs -0r " in commands[gate]
     kernel_tests, example_tests = positions[5]
     assert kernel_tests < kernel_version < example_tests
     workflow = yaml.safe_load((ROOT / ".github/workflows/check.yml").read_text())
     commands = [step["run"] for step in workflow["jobs"]["quality"]["steps"] if "run" in step]
     assert commands == ["uv sync --frozen --all-packages --all-groups", "make check"]
+
+
+def _merge_conflict_gate(directory: Path) -> subprocess.CompletedProcess[str]:
+    environment = isolated_environment(
+        PATH=f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}",
+        GIT_CEILING_DIRECTORIES=str(directory.parent),
+        LC_ALL="C",
+    )
+    return run(directory, "make", "merge-conflict", "UV=", check=False, environment=environment)
+
+
+def test_prospec_exclusion_follows_prospec_config() -> None:
+    config = yaml.safe_load((ROOT / ".prospec.yaml").read_text())
+    base_dir = config["paths"]["base_dir"]
+    assert config["test_evidence"] == {"exclude_knowledge": True}
+    assert base_dir == PROSPEC_PATH
+    gate = run(ROOT, "make", "-n", "merge-conflict").stdout
+    assert f"git ls-files -z -- ':(exclude){base_dir}'" in gate
+
+
+def test_merge_conflict_gate_skips_prospec_only(tmp_path: Path) -> None:
+    for name in ("Makefile", ".pre-commit-config.yaml"):
+        shutil.copy2(ROOT / name, tmp_path / name)
+    outside = _merge_conflict_gate(tmp_path)
+    assert outside.returncode != 0
+    assert "not a git repository" in outside.stderr
+
+    git(tmp_path, "init", "-b", "main")
+    for name in ("prospec/ai-knowledge/notes.md", "prospec/specs/feature.md"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("Heading\n=======\n")
+    (tmp_path / "service notes.md").write_text("clean\n")
+    git(tmp_path, "add", ".")
+    passed = _merge_conflict_gate(tmp_path)
+    assert passed.returncode == 0, passed.stdout + passed.stderr
+
+    (tmp_path / "service notes.md").write_text("<<<<<<< HEAD\n")
+    failed = _merge_conflict_gate(tmp_path)
+    assert failed.returncode != 0
+    assert "service notes.md:1: Merge conflict string '<<<<<<<' found" in failed.stdout
 
 
 def test_standalone_tools_run_from_the_service_root(

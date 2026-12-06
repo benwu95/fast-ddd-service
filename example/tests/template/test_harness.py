@@ -69,6 +69,47 @@ def test_snapshot_rejects_paths_outside_the_source(tmp_path: Path) -> None:
     assert not (source / "nested-snapshot").exists()
 
 
+def test_snapshot_rejects_untracked_paths_outside_the_source(tmp_path: Path) -> None:
+    source = tmp_path / "source"
+    source.mkdir()
+    git(source, "init", "-b", "main")
+    (source / "tracked.txt").write_text("tracked\n")
+    git(source, "add", "tracked.txt")
+    git(source, "commit", "-m", "initial")
+    (source / "docs").mkdir()
+    (source / "docs/outside-link").symlink_to(tmp_path)
+    with pytest.raises(ValueError, match="leaves the source"):
+        snapshot_repository(source, tmp_path / "snapshot")
+
+
+def test_snapshot_excludes_prospec(tmp_path: Path) -> None:
+    source = tmp_path / "source"
+    specs = source / "prospec/specs"
+    specs.mkdir(parents=True)
+    (source / "prospec/ai-knowledge").mkdir()
+    (source / "docs").mkdir()
+    git(source, "init", "-b", "main")
+    (specs / "feature notes.md").write_text("=======\n")
+    (source / "prospec/ai-knowledge/notes.md").write_text("=======\n")
+    (source / "docs/guide.md").write_text("kept\n")
+    (source / "prospec-report.json").write_text("{}\n")
+    (source / ".prospec.yaml").write_text("paths:\n  base_dir: prospec\n")
+    git(source, "add", ".")
+    git(source, "commit", "-m", "prospec fixture")
+    (specs / "未追蹤.md").write_text("untracked\n")
+    (specs / "outside-link").symlink_to(tmp_path, target_is_directory=True)
+
+    snapshot = snapshot_repository(source, tmp_path / "snapshot")
+
+    assert not (snapshot / "prospec").exists()
+    assert (snapshot / "docs/guide.md").read_text() == "kept\n"
+    assert git(snapshot, "ls-files").splitlines() == [
+        ".prospec.yaml",
+        "docs/guide.md",
+        "prospec-report.json",
+    ]
+
+
 @pytest.mark.parametrize("target_kind", ["file", "directory"])
 @pytest.mark.parametrize("link_kind", ["absolute", "relative", "chained", "backlink"])
 def test_snapshot_relocates_internal_symlinks(

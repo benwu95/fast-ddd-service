@@ -10,9 +10,9 @@ make check
 make template-check
 ```
 
-root `make check` 包含 tooling、kernel、example 與隔離 snapshot drift；example suite 執行 Git／path 產物、更新／衝突、分發、三角色及 Linux 容器驗收。`make template-check` 包含目前未提交、未忽略的修改，原工作目錄不被 recopy。直接執行 checker 而不帶 `--snapshot` 則要求乾淨工作目錄。
+root `make check` 包含 tooling、kernel、example 與隔離 snapshot drift，不讀取 `prospec/`：tooling 的 `make merge-conflict` 對其餘 tracked 檔案檢查衝突標記，snapshot 也不複製 `prospec/`，因此 `.prospec.yaml` 設定 `test_evidence.exclude_knowledge: true`，archive 改寫 `prospec/specs/` 也不影響結果；example suite 執行 Git／path 產物、更新／衝突、分發、三角色及 Linux 容器驗收。`make template-check` 包含目前未提交、未忽略的修改，原工作目錄不被 recopy。直接執行 checker 而不帶 `--snapshot` 則要求乾淨工作目錄。
 
-snapshot 會將來源 repo 內的 symlink 重新定位到副本內；來源外連結與逃離副本的連結會被拒絕。直接 checker 也拒絕解析至 repo 外的 `example`。
+snapshot 會將來源 repo 內的 symlink 重新定位到副本內；`prospec/` 以外的來源外連結與逃離副本的連結會被拒絕；`prospec/` 以外不應以 symlink 指向 `prospec/`，快照不複製其目標，連結會懸空。直接 checker 也拒絕解析至 repo 外的 `example`。
 
 `scripts/template-ownership.json` 記錄框架曾產生的受管檔案路徑。checker 以 Copier 的空目錄渲染取得目前集合，並由同一 Copier skip matcher 排除初始化檔；新受管路徑未登錄，或退役檔案仍留在 example，CI 都會失敗。業務新增檔與初始化內容保留。清單只留在框架 repo，不產生到下游服務。
 

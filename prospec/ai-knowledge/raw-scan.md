@@ -176,6 +176,9 @@ example/
     port/
     runtime/
     template/
+      brownfield/
+        schema/
+        seed/
     typing_contracts/
 kernel/
   src/
@@ -276,10 +279,10 @@ template/
 
 - `.agents/` — 66 files: `.md`
 - `.claude/` — 66 files: `.md`
-- `prospec/` — 44 files: `.md`, `.yaml`, `(no extension)`
-- `example/.agents/skills/fast-ddd/references/recipes/` — 7 files: `.md`
+- `prospec/` — 45 files: `.md`, `.yaml`, `(no extension)`
+- `example/.agents/skills/fast-ddd/references/recipes/` — 8 files: `.md`
+- `template/.agents/skills/fast-ddd/references/recipes/` — 8 files: `.md`
 - `example/.agents/skills/fast-ddd/references/workflows/` — 7 files: `.md`
-- `template/.agents/skills/fast-ddd/references/recipes/` — 7 files: `.md`
 - `template/.agents/skills/fast-ddd/references/workflows/` — 7 files: `.md`
 - `example/.agents/skills/fast-ddd/references/rules/` — 5 files: `.md`
 - `template/.agents/skills/fast-ddd/references/rules/` — 5 files: `.md`
@@ -297,5 +300,5 @@ template/
 
 | Metric | Value |
 |--------|-------|
-| Total files | 610 |
+| Total files | 619 |
 | Directory Tree depth | 10 |

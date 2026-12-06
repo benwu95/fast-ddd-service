@@ -58,6 +58,7 @@
   ".agents/skills/fast-ddd/references/recipes/archive-snapshot.md",
   ".agents/skills/fast-ddd/references/recipes/batch-event-handler.md",
   ".agents/skills/fast-ddd/references/recipes/batch-operations.md",
+  ".agents/skills/fast-ddd/references/recipes/brownfield-migration.md",
   ".agents/skills/fast-ddd/references/recipes/export.md",
   ".agents/skills/fast-ddd/references/recipes/operation-history.md",
   ".agents/skills/fast-ddd/references/recipes/realtime-push.md",

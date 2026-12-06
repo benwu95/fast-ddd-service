@@ -1,6 +1,6 @@
 ---
 name: fast-ddd
-description: Build and change this fast-ddd service, including bounded contexts, aggregates, domain commands, batch operations, event handlers, MQ consumers, background tasks and cron schedules, following the fast-ddd kernel's layering and conventions; on request also adds exports, batch-create/update/delete, archive snapshots, operation history, batch event handlers, realtime push or shared app/lib code; also sets up secret protection for the agent host.
+description: Build and change this fast-ddd service, including bounded contexts, aggregates, domain commands, batch operations, event handlers, MQ consumers, background tasks and cron schedules, following the fast-ddd kernel's layering and conventions; on request also adds exports, batch-create/update/delete, archive snapshots, operation history, batch event handlers, realtime push, shared app/lib code or the takeover of an existing PostgreSQL database and its Alembic history; also sets up secret protection for the agent host.
 ---
 
 # fast-ddd
@@ -52,6 +52,7 @@ Recipes add features that no workflow generates by default. Use one only when th
 | Handle an event's whole batch at once in an event handler | `references/recipes/batch-event-handler.md` |
 | Push changes to frontends in real time | `references/recipes/realtime-push.md` |
 | Share core code between bounded contexts (`app/lib`) | `references/recipes/app-lib.md` |
+| Take over an existing PostgreSQL database and its Alembic history | `references/recipes/brownfield-migration.md` |
 
 ## Rules
 

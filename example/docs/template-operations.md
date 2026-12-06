@@ -69,7 +69,7 @@ uv run --frozen fast-ddd-alembic upgrade heads
 uv run --frozen fast-ddd-alembic check
 ```
 
-檢視產生的 revision；預設第一個業務 revision 接續 `service_0000`。`make migration` 已指定 `service@head` 與 `alembic/versions`，不要另造 service root。kernel 與 service 各保留一個 head。需要整個 service branch 升降版時，以 `downgrade service@base`、`upgrade heads` 操作；kernel branch 不因 service downgrade 消失。
+檢視產生的 revision；預設第一個業務 revision 接續 `service_0000`。`make migration` 已指定 `service@head` 與 `alembic/versions`，不要另造 service root。kernel 與 service 各保留一個 head。需要整個 service branch 升降版時，以 `downgrade service@base`、`upgrade heads` 操作；kernel branch 不因 service downgrade 消失。接管既有資料庫的服務不使用 `downgrade service@base`，改依 `fast-ddd` skill 的 `references/recipes/brownfield-migration.md` 只在接管點以上往返。
 
 `initialize_service_baseline` 預設 true，持久化後不因 kernel 來源改變而重算。接管已有 service branch 的 repo 時設 false；框架 example 使用 false。若自行改名或替換 baseline，亦須確認此答案，避免再次產生固定 baseline 檔。
 

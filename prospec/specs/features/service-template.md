@@ -3,7 +3,7 @@ feature: service-template
 status: active
 last_updated: 2026-12-06
 story_count: 10
-req_count: 15
+req_count: 16
 ---
 
 # service-template
@@ -126,6 +126,15 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 產生、更新、分發與 regression 由 required CI 驗證，不將局部成功等同交付。
 - WHEN 執行交付驗收，THEN git／path 獨立服務、兩版更新、recopy 正負向、migration、非 editable 產物、三角色／容器全部通過，必要案例零 skip。
 - WHEN 執行 repo 完整 make check，THEN kernel／example 各 coverage 至少 80%，既有 wire、分層、交易、migration／lifecycle 測試保留；搬移／刪改 tests 有需求與 node ID 對照，不以產物成功取代既有 regression。
+
+---
+
+#### REQ-TEMPLATE-016: 框架品質檢查不讀取 prospec 文件
+框架 repo 根目錄 `make check` 不讀取 `prospec/**`，`.prospec.yaml` 據此宣告 `test_evidence.exclude_knowledge: true` 並註明依據；服務的 `make check` 與本機 pre-commit 設定不受影響。
+- WHEN 只修改 `prospec/` 下的檔案，包含加入單獨一行 `=======` 或新增指向 repo 外的 symlink，THEN 根目錄 `make check` 的結果不變。
+- WHEN `prospec/` 以外的 tracked 檔案含衝突標記，THEN 根目錄 `make check` 失敗並列出檔案與行號。
+- WHEN 建立 template 快照，THEN 不複製 `prospec/` 的 tracked 與 untracked 檔案；其他路徑解析到 repo 外時在寫入前拒絕。
+- WHEN 衝突標記 gate 無法列舉檔案，THEN gate 失敗。
 
 ---
 
@@ -258,7 +267,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - 初始化檔刪除後依持久化答案重建；既有 service migration chain 不新增第二個 root。
 - 下游外層可直接修改；更新衝突保留雙方內容與未解狀態，維護者處理後重新驗證。
 - 框架歷史 ownership 永久保留退役路徑；CI 只回報殘留，不自動刪檔或寫清單。
-- snapshot 內部 symlink 重定位到副本；外部路徑在寫入前拒絕。
+- snapshot 內部 symlink 重定位到副本；`prospec/` 以外的外部路徑在寫入前拒絕。
 - 版本檢查讀不到 lock、lock 沒有 `fast-ddd-kernel` 或 SKILL.md 的版本欄位缺漏、重複時視為不一致，訊息列出兩邊可取得的值；`make` 在 recipe 失敗時一律 exit 2，skill 以固定的失敗訊息判斷是否為版本不一致。
 - 中介 package 缺少 `__init__.py` 時 import-linter 會略過該子樹，`fast-ddd-check-packages` 因此列出該目錄並使 `make check` 失敗（規則見 runtime-foundation 的 REQ-KERNEL-010）；目錄名稱不是合法識別字（如 `billing-v2`）時，即使有 `__init__.py` import-linter 仍會略過，`fast-ddd-check-packages` 同樣列出該目錄（`not a valid package name`），需改名而非補檔；symlink 目標無法 stat 時 import-linter 仍會略過，不在此檢查範圍。
 - template 退役的追蹤檔案（`.claude/settings.json`）在 update 時被刪除，即使服務修改過也無衝突；服務已有實體 `.claude/skills` 目錄時 update 失敗，需先把 skill 移到 `.agents/skills/`。
@@ -287,6 +296,8 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-06 | exclude-prospec-from-checks | MODIFIED REQ-TEMPLATE-016 | REQ-TEMPLATE-016 |
+| 2026-12-06 | exclude-knowledge-from-checks | ADDED REQ-TEMPLATE-016 | REQ-TEMPLATE-016 |
 | 2026-12-06 | add-brownfield-migration-recipe | ADDED REQ-TEMPLATE-015; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-015, REQ-TEMPLATE-013 |
 | 2026-12-05 | fix-first-run-pre-commit | MODIFIED REQ-TEMPLATE-005 | REQ-TEMPLATE-005 |
 | 2026-11-08 | add-fast-ddd-recipes | ADDED REQ-TEMPLATE-013; ADDED REQ-TEMPLATE-014 | REQ-TEMPLATE-013, REQ-TEMPLATE-014 |

@@ -32,6 +32,7 @@ RECIPES = (
     "batch-event-handler",
     "realtime-push",
     "app-lib",
+    "brownfield-migration",
 )
 RECIPE_SECTIONS = ("When to use", "Files to change", "Steps", "Required tests")
 RECIPE_KERNEL_APIS = {
@@ -43,6 +44,31 @@ RECIPE_KERNEL_APIS = {
         "mount_realtime",
     ),
 }
+BROWNFIELD_PREMISES = (
+    ("every schema", "only"),
+    ("depend",),
+    ("default schema", "kernel"),
+    ("major",),
+)
+BROWNFIELD_BOUNDARIES = (
+    "Split DDL",
+    "Composite primary key order",
+    "Owned sequence default",
+    "Non-owned sequence default",
+    "Computed expression",
+)
+# Each keyword's first step must not come before the previous keyword's first step.
+BROWNFIELD_STEP_ORDER = (
+    "takeover schemas",
+    "rollback floor",
+    "takeover point",
+    "premises",
+    "initialize_service_baseline",
+    "SHA-256",
+    "takeover_schemas",
+    "include_name",
+    "pg_dump",
+)
 KERNEL_NAME = re.compile(r"\bfast_ddd(?:_adapter|_port|_devtools)?(?:\.\w+)+")
 CALL_NAME = re.compile(r"\b(\w+)\(")
 CODE_WORKFLOW_SECTIONS = ("Files to change", "Rules to load", "Reference code", "Required tests")
@@ -421,3 +447,51 @@ def test_batch_operations_recipe_covers_each_form() -> None:
         assert f"{form}, use case" in steps
     for name in ("create_batch", "apply_batch", "success_status=201", "success_status=204"):
         assert name in steps
+
+
+def markdown_rows(text: str) -> list[list[str]]:
+    rows = [
+        [cell.strip() for cell in line.strip().strip("|").split("|")]
+        for line in text.splitlines()
+        if line.startswith("|")
+    ]
+    return [row for row in rows[2:] if row]
+
+
+def numbered_items(text: str) -> list[str]:
+    return [item.strip() for item in re.split(r"^\d+\. ", text, flags=re.MULTILINE)[1:]]
+
+
+def test_brownfield_recipe_lists_each_premise_with_its_check() -> None:
+    premises = numbered_items(section(recipe("brownfield-migration"), "When to use"))
+
+    assert len(premises) == len(BROWNFIELD_PREMISES), premises
+    for premise, words in zip(premises, BROWNFIELD_PREMISES, strict=True):
+        assert all(word in premise for word in words), (words, premise)
+        assert "Check:" in premise, premise
+
+
+def test_brownfield_recipe_names_each_boundary_and_its_check() -> None:
+    text = recipe("brownfield-migration")
+    rows = markdown_rows(section(text, "Comparison boundaries"))
+
+    assert [row[0] for row in rows] == list(BROWNFIELD_BOUNDARIES)
+    assert all(len(row) == 3 and row[1] and row[2] for row in rows), rows
+    computed = next(row for row in rows if row[0] == "Computed expression")
+    assert "filterwarnings" in " ".join(computed)
+    pitfalls = section(text, "Pitfalls")
+    for word in ("transaction_per_migration", "ownership", "privileges"):
+        assert word in pitfalls, word
+
+
+def test_brownfield_recipe_steps_follow_the_takeover_order() -> None:
+    steps = numbered_items(section(recipe("brownfield-migration"), "Steps"))
+    first = [
+        next((i for i, step in enumerate(steps) if word in step), -1)
+        for word in BROWNFIELD_STEP_ORDER
+    ]
+
+    assert -1 not in first, dict(zip(BROWNFIELD_STEP_ORDER, first, strict=True))
+    assert first == sorted(first), dict(zip(BROWNFIELD_STEP_ORDER, first, strict=True))
+    assert "version_table_schema" in "".join(steps)
+    assert "recursive_version_locations" in "".join(steps)

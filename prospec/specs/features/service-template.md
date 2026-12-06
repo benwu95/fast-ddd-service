@@ -1,9 +1,9 @@
 ---
 feature: service-template
 status: active
-last_updated: 2026-12-05
+last_updated: 2026-12-06
 story_count: 10
-req_count: 14
+req_count: 15
 ---
 
 # service-template
@@ -216,19 +216,20 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 ### US-10: 依 recipe 加入非預設功能 [P0]
 
-作為在服務 repo 中以 agent 開發的後端開發者，我要在需要 export、其他批次操作、archive 快照、operation history、批次 event handler、即時推播或跨 bounded context 的共用程式碼時，由 `fast-ddd` 依 recipe 加入，以便這些功能只在要求時出現，並沿用 kernel 實際提供的 API 與必要測試。
+作為在服務 repo 中以 agent 開發的後端開發者，我要在需要 export、其他批次操作、archive 快照、operation history、批次 event handler、即時推播、跨 bounded context 的共用程式碼，或接管既有 PostgreSQL schema 與 Alembic 歷史時，由 `fast-ddd` 依 recipe 加入，以便這些功能只在要求時出現，並沿用 kernel 實際提供的 API 與必要測試。
 
 **Acceptance Scenarios:**
-- WHEN 檢視 `fast-ddd`，THEN SKILL.md 的 Recipes 表列出七份 recipe，每份寫明採用時機、修改範圍、步驟與必要測試，並註明只在使用者要求時採用。
+- WHEN 檢視 `fast-ddd`，THEN SKILL.md 的 Recipes 表列出八份 recipe，每份寫明採用時機、修改範圍、步驟與必要測試，並註明只在使用者要求時採用。
 - WHEN 檢查 recipe 引用的 kernel 名稱與關鍵字參數，THEN 都能在 kernel 解析。
 - WHEN 依 export recipe 匯出，THEN 匯出筆數有上限，超過時以 422 拒絕整個請求。
 - WHEN 框架 CI 在產生的服務套用 `app/lib` recipe，THEN 服務的 `make check` 通過；未套用 contract 變更時失敗。
+- WHEN 框架 CI 對多 schema 的 legacy fixture 套用 brownfield migration recipe，THEN 服務接手既有 version table 與資料、rollback floor 仍有效，刻意的 schema 差異使服務的 migration 測試失敗。
 
 #### REQ-TEMPLATE-013: skill 的非預設功能 recipe
 服務內的 `fast-ddd` 以 recipe 提供非預設功能的做法，使用者要求時才加入服務。
 
-- WHEN 使用者要求 export、batch-create／update／delete 或其他批次操作、archive 快照、operation history、批次 event handler、即時推播或服務內跨 bounded context 的共用程式碼，THEN skill 經 SKILL.md 的 Recipes 表找到對應 recipe，依其採用時機、修改檔案、步驟與必要測試加入，完成條件為 `make check` 通過；未要求時不產生這些功能。
-- WHEN 檢查 recipe，THEN 七份都有採用時機、修改範圍、步驟與必要測試，引用的路徑、測試名稱、kernel 名稱與關鍵字參數都存在。
+- WHEN 使用者要求 export、batch-create／update／delete 或其他批次操作、archive 快照、operation history、批次 event handler、即時推播、服務內跨 bounded context 的共用程式碼，或接管既有 PostgreSQL schema 與 Alembic 歷史，THEN skill 經 SKILL.md 的 Recipes 表找到對應 recipe，依其採用時機、修改檔案、步驟與必要測試加入，完成條件為 `make check` 通過；未要求時不產生這些功能。
+- WHEN 檢查 recipe，THEN 八份都有採用時機、修改範圍、步驟與必要測試，引用的路徑、測試名稱、kernel 名稱與關鍵字參數都存在。
 - WHEN 依 export recipe 匯出，THEN 匯出筆數有上限，超過時整個請求以 422 拒絕且不截斷，試算表中的字串一律寫成文字而非公式。
 
 ---
@@ -238,6 +239,16 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 - WHEN 對產生的服務套用 recipe 的 `.importlinter` 變更並加入 `app/lib` 最小模組，THEN 服務的 `make check` 通過；不套用 contract 變更時，contract 涵蓋檢查失敗。
 - WHEN template 的 `.importlinter` 改變使 recipe 的變更無法套用，THEN 框架 CI 失敗。
+
+---
+
+#### REQ-TEMPLATE-015: brownfield migration recipe 的接管與 CI 驗收
+服務內的 `fast-ddd` 提供以 PostgreSQL schema 為單位接管既有資料庫與 Alembic 歷史的 recipe，框架 CI 以多 schema 的最小 legacy fixture 驗證其 patch。
+
+- WHEN 服務依 recipe 接手既有資料庫，THEN 沿用原 version table 與其 schema，既有資料列、table OIDs 與獨立 migration 路徑的 version 不變，越過原系統 rollback floor 的 downgrade 仍被拒絕，服務 revisions 只在接管點以上往返。
+- WHEN 服務的 migration 測試以原始資料庫的接管 schemas pg_dump 匯出對照重建結果，THEN pg_dump（`--no-owner --no-privileges`）印出的 DDL 差異使測試失敗（只濾掉 `--` 註解行與 `\restrict`／`\unrestrict` 行），比對不推進 sequence counters，原始匯出與測試的 PostgreSQL major 不同時測試失敗。
+- WHEN 既有系統不符 recipe 的四項前提，THEN recipe 判定不適用。
+- WHEN 框架 CI 對產生的服務套用 recipe 的 patch，THEN 服務的 `make check` 通過，刻意的 model 或 revision 差異使服務的 migration 測試失敗；以預設答案產生的服務不受影響。
 
 ---
 
@@ -276,6 +287,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-06 | add-brownfield-migration-recipe | ADDED REQ-TEMPLATE-015; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-015, REQ-TEMPLATE-013 |
 | 2026-12-05 | fix-first-run-pre-commit | MODIFIED REQ-TEMPLATE-005 | REQ-TEMPLATE-005 |
 | 2026-11-08 | add-fast-ddd-recipes | ADDED REQ-TEMPLATE-013; ADDED REQ-TEMPLATE-014 | REQ-TEMPLATE-013, REQ-TEMPLATE-014 |
 | 2026-10-24 | render-utcdatetime-in-migrations | MODIFIED REQ-TEMPLATE-002 | REQ-TEMPLATE-002 |

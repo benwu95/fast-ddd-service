@@ -984,7 +984,7 @@ DRF 預設只有 CRUD，因為它以資料為中心。DDD 的核心是 domain �
 |---|---|---|
 | 預設產生（每個 aggregate 都有） | list、get、create、PATCH、delete | 對應 DRF 的 `ModelViewSet`，不提供 PUT |
 | 參考服務（每種寫法示範一次） | 加上一個 domain 指令（void）、一個批次操作（batch-void）、event handler、MQ consumer、背景工作與 cron 排程 | skill 需要範本的寫法才放進來 |
-| recipe（使用者要求時才加） | export、其他批次操作、archive 快照、operation history、批次 event handler 的採用時機（kernel 支援見第 8.2 節）、即時推播（第 14.3 節）、服務內跨 bounded context 的共用程式碼（`app/lib`，第 6.4 節） | 寫在 `template/.agents/skills/fast-ddd/references/recipes/`，隨 skill 產生進服務，有需要才照著加 |
+| recipe（使用者要求時才加） | export、其他批次操作、archive 快照、operation history、批次 event handler 的採用時機（kernel 支援見第 8.2 節）、即時推播（第 14.3 節）、服務內跨 bounded context 的共用程式碼（`app/lib`，第 6.4 節）、以 PostgreSQL schema 為單位接管既有資料庫與 Alembic 歷史 | 寫在 `template/.agents/skills/fast-ddd/references/recipes/`，隨 skill 產生進服務，有需要才照著加 |
 
 - **void 留在參考服務**：它示範了 CRUD 示範不到的 domain 指令寫法。domain 方法先檢查不變條件（已經作廢就丟出 `YourAggregateAlreadyVoided`，對應 409），再改變狀態、發出 `YourAggregateVoided` 事件。沒有這個範例，AI 新增業務操作時容易把狀態轉換寫成 PATCH 一個 `status` 欄位，等於把 domain 規則搬到 client 端。
 - **業務狀態跟著 domain 指令一起出現**：DDD 沒有規定一組基本狀態。預設產生的 aggregate 只有第 7.5 節的技術欄位，沒有 `status` enum；原版的 `CREATED` 只代表「資料存在」，沒有業務意義。當使用者要求的第一個 domain 指令需要狀態轉換時，才一起加入 `status` enum、狀態轉換的檢查、對應的錯誤代碼和事件。參考服務的 void 示範了這個完整過程（`active` → `voided`）。
@@ -1026,7 +1026,7 @@ DRF 預設只有 CRUD，因為它以資料為中心。DDD 的核心是 domain �
 |---|---|---|
 | Phase 1：kernel + 參考服務 | 依第 6.1 節建立 kernel 的三個套件：搬移 `ddd_base`、repository／controller base（含修正後的 `SessionProvider` 和 `savepoint()`）；新增 `fast_ddd.context`、`RequestModel`／`ResponseModel`／`MessageModel`、`Timestamp`、`DecimalStr`、`TypeDecorator`、事件序列化工具、`BatchResult` 和批次 runner、IntegrityError 和鎖定錯誤的轉換、`DomainError` 和錯誤代碼處理、錯誤代碼目錄、SQL 語句計數器、JWT 驗證、tenant 隔離、權限 dependency、CORS、health、HTTP 的 unit-of-work middleware、tracing 整合、MQ 的 subscriber wrapper（ack／DLQ 設定和 inbox）、`TaskQueue` 介面、PgQueuer 實作和 task wrapper、選擇性開啟的 archive、domain_event 的新欄位。`example/` 手寫一個完整的 bounded context（預設 CRUD、void、batch-void、event handler、MQ consumer），以及 `app/settings.py`、`app/bootstrap.py`、`app/wiring.py`、`app/main.py`、`app/consumer.py`、`app/task_worker.py`；參考 bounded context 加入一個由 event handler 排入的背景工作和一個 cron 排程 | `make check` 全部通過，包含 kernel 和 `example/` 的 import-linter contract；第 7.1 節的 contract test；第 8.3 節的往返次數、fallback、巢狀呼叫、`populate_existing`、`SessionProvider` 測試（使用 kernel 的測試用 aggregate）；500 回應帶有 CORS header 和 `X-Trace-Id` 的測試；第 9.3 節的路由測試；第 13 節規定的測試；kernel 的 archive 測試（預設不寫入快照，設定 `archive_model_class` 後才寫入）；並行測試（兩個請求同時執行時，事件的 trace id 和 parent event 不互相干擾）；CORS preflight 測試（POST、PATCH、DELETE）；第 11.1 節的背景工作測試，以及「透過 SQLAlchemy 的 asyncpg 連線在同一個 transaction 中排入工作」的實測 |
 | Phase 2：copier template | 依 Phase 1 實作抽出可獨立安裝、測試與更新的空服務；保留三個程序的 lifecycle，明訂 workspace／standalone 環境、檔案歸屬、migration 起點、測試骨架與更新責任。完整設計見第 15.1 節 | repo 外產生的服務以自己的 lock／venv 通過 `make check`；copy／update／recopy 與歸屬保護測試通過；非 editable 安裝與三個 entry points 的 smoke tests 通過；`example/` recopy 無骨架或答案漂移（只容許 `_commit` 改變），且 Phase 1 全部檢查持續通過 |
-| Phase 3：skill + 三家 plugin | 由 template 產生的 `fast-ddd`（含由 example 產生的參考程式碼與一致性檢查）、plugin 提供的 `fast-ddd-init`、recipe（export、其他批次操作、archive 快照、operation history、批次 event handler、即時推播、`app/lib`，和第 14.1 節的清單相同）、kernel 的即時推播元件（第 14.3 節）與批次 event handler（第 8.2 節）、三家的 manifest（`.claude-plugin/marketplace.json`、`.claude-plugin/plugin.json`、根目錄 `plugin.json`）、版本一致性檢查；template 移除 `.claude/settings.json`，加入 `.agents/skills` 與 `.claude/skills` symlink。完整設計見第 15.2 節 | `claude plugin validate` 與 `agy plugin validate` 通過（只容許根目錄開發指引不隨 plugin 載入的 warning：Claude 的 `CLAUDE.md`、agy 的 `AGENTS.md`），Codex 從本機 marketplace 安裝成功；Claude、Codex、agy 各自由 `fast-ddd-init` 建立新服務，再由服務內的 `fast-ddd` 產生一個新的 bounded context，產出能通過 `make check`；即時推播與批次 event handler 的 kernel 測試通過。完整驗收見第 15.2 節 |
+| Phase 3：skill + 三家 plugin | 由 template 產生的 `fast-ddd`（含由 example 產生的參考程式碼與一致性檢查）、plugin 提供的 `fast-ddd-init`、recipe（export、其他批次操作、archive 快照、operation history、批次 event handler、即時推播、`app/lib`、接管既有資料庫，和第 14.1 節的清單相同）、kernel 的即時推播元件（第 14.3 節）與批次 event handler（第 8.2 節）、三家的 manifest（`.claude-plugin/marketplace.json`、`.claude-plugin/plugin.json`、根目錄 `plugin.json`）、版本一致性檢查；template 移除 `.claude/settings.json`，加入 `.agents/skills` 與 `.claude/skills` symlink。完整設計見第 15.2 節 | `claude plugin validate` 與 `agy plugin validate` 通過（只容許根目錄開發指引不隨 plugin 載入的 warning：Claude 的 `CLAUDE.md`、agy 的 `AGENTS.md`），Codex 從本機 marketplace 安裝成功；Claude、Codex、agy 各自由 `fast-ddd-init` 建立新服務，再由服務內的 `fast-ddd` 產生一個新的 bounded context，產出能通過 `make check`；即時推播與批次 event handler 的 kernel 測試通過。完整驗收見第 15.2 節 |
 
 ### 15.1 Phase 2：copier template 詳細設計
 
@@ -1150,9 +1150,10 @@ Phase 2 先鎖定測試使用的 Copier 版本，實測 `_skip_if_exists` 搭配
 3. **手動觸發**：三家都確認 `fast-ddd-init` 不會被模型自動觸發，且使用者可以手動呼叫。
 4. **版本檢查**：copy 後 `.copier-answers.yml` 不含 `kernel_version`；answers 存有 `kernel_version` 的服務更新到新的 template revision 後，該答案被移除且 SKILL.md 渲染新版本。版本檢查指令在「template 已更新、lock 未升級」與「lock 已升級、template 未更新」兩種情境都以非 0 結束且不修改任何檔案，standalone 與 workspace 兩種 lock 位置都涵蓋；產生的服務的 `make check` 包含這個指令。不一致時，三家的 `fast-ddd` 都停止且不修改任何檔案。
 5. **`app/lib` recipe**：CI 對產生的服務套用 recipe 的 `.importlinter` 變更並加入一個最小模組，`make check` 通過；不加 contract 時 contract 涵蓋檢查失敗。
-6. **即時推播的 kernel 元件**：kernel 測試涵蓋第 14.3 節的認證拒絕、room 權限、commit 前不推播、rollback 不推播，以及沒有 room 的推播被拒；沒有安裝 `realtime` extra 時，kernel 其他套件照常 import。
-7. **批次 event handler 的 kernel 元件**：第 8.3 節的批次 handler 測試通過。
-8. **Phase 1／2 regression**：repo 根目錄的 `make check` 全部通過，example recopy 無漂移（包含新增的 `.agents/skills`、`.claude/skills` symlink，以及移除的 `.claude/settings.json`）。
+6. **接管既有資料庫的 recipe**：CI 以 `ticket`、`billing` 與 default schema `public` 三個接管 schema 與獨立 `seed` 路徑的 legacy fixture，對產生的服務套用 recipe 的 patch，`make check` 通過；已部署資料庫接管後資料列、table OIDs 與 seed 路徑的 version 不變，越過 rollback floor 的 downgrade 被拒，服務 revisions 在接管點以上往返；刻意的 model 或 revision 差異使服務的 migration 測試失敗。
+7. **即時推播的 kernel 元件**：kernel 測試涵蓋第 14.3 節的認證拒絕、room 權限、commit 前不推播、rollback 不推播，以及沒有 room 的推播被拒；沒有安裝 `realtime` extra 時，kernel 其他套件照常 import。
+8. **批次 event handler 的 kernel 元件**：第 8.3 節的批次 handler 測試通過。
+9. **Phase 1／2 regression**：repo 根目錄的 `make check` 全部通過，example recopy 無漂移（包含新增的 `.agents/skills`、`.claude/skills` symlink，以及移除的 `.claude/settings.json`）。
 
 ## 16. 待決事項
 

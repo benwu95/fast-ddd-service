@@ -201,7 +201,13 @@ def service_process(
 
 
 def wait_health(
-    port: int, role: Role, process: RunningService, log: Path, *, timeout: float = 20
+    port: int,
+    role: Role,
+    process: RunningService,
+    log: Path,
+    *,
+    timeout: float = 20,
+    api_paths: frozenset[str] = frozenset(),
 ) -> None:
     deadline = time.monotonic() + timeout
     paths = ("live",) if role == "consumer" else ("live", "ready")
@@ -216,7 +222,9 @@ def wait_health(
             if consecutive == 3:
                 if role == "api":
                     with urlopen(f"http://127.0.0.1:{port}/openapi.json", timeout=1) as response:
-                        assert json.load(response)["paths"] == {}
+                        openapi_paths = json.load(response)["paths"]
+                        assert isinstance(openapi_paths, dict)
+                        assert openapi_paths.keys() == api_paths
                 return
         except (URLError, TimeoutError, ConnectionError):
             consecutive = 0

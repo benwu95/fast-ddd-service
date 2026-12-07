@@ -33,6 +33,7 @@ RECIPES = (
     "realtime-push",
     "app-lib",
     "brownfield-migration",
+    "http-sql",
 )
 RECIPE_SECTIONS = ("When to use", "Files to change", "Steps", "Required tests")
 RECIPE_KERNEL_APIS = {

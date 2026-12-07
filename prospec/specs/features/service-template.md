@@ -1,9 +1,9 @@
 ---
 feature: service-template
 status: active
-last_updated: 2026-12-06
+last_updated: 2026-12-07
 story_count: 10
-req_count: 16
+req_count: 17
 ---
 
 # service-template
@@ -225,20 +225,21 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 ### US-10: 依 recipe 加入非預設功能 [P0]
 
-作為在服務 repo 中以 agent 開發的後端開發者，我要在需要 export、其他批次操作、archive 快照、operation history、批次 event handler、即時推播、跨 bounded context 的共用程式碼，或接管既有 PostgreSQL schema 與 Alembic 歷史時，由 `fast-ddd` 依 recipe 加入，以便這些功能只在要求時出現，並沿用 kernel 實際提供的 API 與必要測試。
+作為在服務 repo 中以 agent 開發的後端開發者，我要在需要 export、其他批次操作、archive 快照、operation history、批次 event handler、即時推播、跨 bounded context 的共用程式碼、接管既有 PostgreSQL schema 與 Alembic 歷史，或獨立部署 HTTP／PostgreSQL API 時，由 `fast-ddd` 依 recipe 加入，以便這些功能只在要求時出現，並沿用 kernel 實際提供的 API 與必要測試。
 
 **Acceptance Scenarios:**
-- WHEN 檢視 `fast-ddd`，THEN SKILL.md 的 Recipes 表列出八份 recipe，每份寫明採用時機、修改範圍、步驟與必要測試，並註明只在使用者要求時採用。
+- WHEN 檢視 `fast-ddd`，THEN SKILL.md 的 Recipes 表列出九份 recipe，每份寫明採用時機、修改範圍、步驟與必要測試，並註明只在使用者要求時採用。
 - WHEN 檢查 recipe 引用的 kernel 名稱與關鍵字參數，THEN 都能在 kernel 解析。
 - WHEN 依 export recipe 匯出，THEN 匯出筆數有上限，超過時以 422 拒絕整個請求。
 - WHEN 框架 CI 在產生的服務套用 `app/lib` recipe，THEN 服務的 `make check` 通過；未套用 contract 變更時失敗。
 - WHEN 框架 CI 對多 schema 的 legacy fixture 套用 brownfield migration recipe，THEN 服務接手既有 version table 與資料、rollback floor 仍有效，刻意的 schema 差異使服務的 migration 測試失敗。
+- WHEN 框架 CI 在乾淨生成的服務套用 HTTP／PostgreSQL recipe，THEN 可在未設定 `RABBITMQ_URL` 時執行 migrations、啟動 Uvicorn、驗證認證 SQL 與資料庫故障，並完成資源關閉。
 
 #### REQ-TEMPLATE-013: skill 的非預設功能 recipe
 服務內的 `fast-ddd` 以 recipe 提供非預設功能的做法，使用者要求時才加入服務。
-
 - WHEN 使用者要求 export、batch-create／update／delete 或其他批次操作、archive 快照、operation history、批次 event handler、即時推播、服務內跨 bounded context 的共用程式碼，或接管既有 PostgreSQL schema 與 Alembic 歷史，THEN skill 經 SKILL.md 的 Recipes 表找到對應 recipe，依其採用時機、修改檔案、步驟與必要測試加入，完成條件為 `make check` 通過；未要求時不產生這些功能。
-- WHEN 檢查 recipe，THEN 八份都有採用時機、修改範圍、步驟與必要測試，引用的路徑、測試名稱、kernel 名稱與關鍵字參數都存在。
+- WHEN 使用者要求 HTTP／PostgreSQL API 獨立部署，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-017 的組裝 recipe。
+- WHEN 檢查 recipe，THEN Recipes 表所列的九份 recipe 都有採用時機、修改範圍、步驟與必要測試，引用的路徑、測試名稱、kernel 名稱與關鍵字參數都存在。
 - WHEN 依 export recipe 匯出，THEN 匯出筆數有上限，超過時整個請求以 422 拒絕且不截斷，試算表中的字串一律寫成文字而非公式。
 
 ---
@@ -258,6 +259,16 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 服務的 migration 測試以原始資料庫的接管 schemas pg_dump 匯出對照重建結果，THEN pg_dump（`--no-owner --no-privileges`）印出的 DDL 差異使測試失敗（只濾掉 `--` 註解行與 `\restrict`／`\unrestrict` 行），比對不推進 sequence counters，原始匯出與測試的 PostgreSQL major 不同時測試失敗。
 - WHEN 既有系統不符 recipe 的四項前提，THEN recipe 判定不適用。
 - WHEN 框架 CI 對產生的服務套用 recipe 的 patch，THEN 服務的 `make check` 通過，刻意的 model 或 revision 差異使服務的 migration 測試失敗；以預設答案產生的服務不受影響。
+
+---
+
+#### REQ-TEMPLATE-017: HTTP／PostgreSQL 獨立組裝 recipe 與框架驗收
+服務內 `fast-ddd` 提供 opt-in HTTP／PostgreSQL recipe 與獨立 Uvicorn factory，沿用正式 migrations 與 kernel 組裝介面。
+- WHEN 在乾淨生成服務套用 recipe、安裝 locked 相依並執行 `upgrade heads`，THEN 未設定 `RABBITMQ_URL` 時 factory 可啟動，live 與 ready 回傳 200，通過 JWT 與權限檢查的 SQL 路徑查詢 migration 建立的事件表後回傳 200，缺少 JWT 回傳 401。
+- WHEN PostgreSQL 不可用，THEN ready 回傳 503 且 live 回傳 200。
+- WHEN HTTP API 結束，THEN 關閉 engine、JWKS client 與 telemetry。HTTP API 組裝及生命週期不建立 broker，也不啟動 consumer 或 worker。
+- WHEN 服務已有其他 transport 或需要額外 client，THEN recipe 說明獨立 consumer 的部署入口，以及由取得資源的程序登記 shutdown。
+- WHEN 框架驗證 recipe，THEN 從生成服務套用實際 patch 並執行 PostgreSQL、HTTP 與生命週期驗收，原三角色 lifecycle 與 template drift 也必須通過。
 
 ---
 
@@ -296,6 +307,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-07 | add-http-sql-recipe | ADDED REQ-TEMPLATE-017; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-017, REQ-TEMPLATE-013 |
 | 2026-12-06 | exclude-prospec-from-checks | MODIFIED REQ-TEMPLATE-016 | REQ-TEMPLATE-016 |
 | 2026-12-06 | exclude-knowledge-from-checks | ADDED REQ-TEMPLATE-016 | REQ-TEMPLATE-016 |
 | 2026-12-06 | add-brownfield-migration-recipe | ADDED REQ-TEMPLATE-015; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-015, REQ-TEMPLATE-013 |

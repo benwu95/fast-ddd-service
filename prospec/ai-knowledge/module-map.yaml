@@ -22,8 +22,8 @@ modules:
         - template
         - plugin
       used_by: []
-    last_verified: 2026-12-06T16:08:12.424Z
-    source_digest: source-v1:e95f3028c739b77737e0f9cb1da10cfe19c3c54eecdeb813e4f0156f09d42182
+    last_verified: 2026-12-07T07:21:20.982Z
+    source_digest: source-v1:e6399aa859b43ac5f8840928d209c0ab75c5f5dcb4fddb5a1d9ce4e9e0b90d6e
   - name: kernel
     description: 可安裝的 DDD 共用套件，提供 core、adapter、port 與 devtools
     paths:
@@ -83,8 +83,8 @@ modules:
       used_by:
         - example
         - plugin
-    last_verified: 2026-12-06T16:04:53.458Z
-    source_digest: source-v1:582ec4c5a2cb413cc53896c450ce27e9b599b21ba4528f1f9e4ddc1a481bb74a
+    last_verified: 2026-12-07T06:53:58.888Z
+    source_digest: source-v1:ac8ab1f86cf6501a08223186afa245e76e4aa380aae2531977c828551ad3029b
   - name: plugin
     description: 以 Claude Code、Codex 與 agy 共用的 plugin 交付只能手動呼叫的 fast-ddd-init
     paths:

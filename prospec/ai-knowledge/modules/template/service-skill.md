@@ -12,8 +12,9 @@
 |------|---------|
 | `template/.agents/skills/` | 服務內 skill（目前為 `fast-ddd/`）；`template/.claude/skills` 是指向整個 `../.agents/skills` 的 symlink |
 | `template/.agents/skills/fast-ddd/` | SKILL.md 索引、`references/`（workflows、rules、decisions、example 副本）與 `scripts/check_kernel_version.py` |
-| `template/.agents/skills/fast-ddd/references/recipes/` | 八份非預設功能 recipe，SKILL.md 的 Recipes 表索引 |
+| `template/.agents/skills/fast-ddd/references/recipes/` | 由 SKILL.md 的 Recipes 表索引的非預設功能 recipe，含 HTTP／PostgreSQL 獨立組裝 |
 | `example/tests/template/test_service_skill_contract.py` | skill 結構、引用與參考副本檢查 |
+| `example/tests/template/test_http_sql_recipe.py` | 對生成服務套用 HTTP／PostgreSQL recipe，驗證 migrations、認證、資料庫故障與資源關閉 |
 | `example/tests/template/test_kernel_version_check.py` | 版本檢查腳本的行為與 `make` 介面 |
 
 ## Public API

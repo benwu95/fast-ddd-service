@@ -53,6 +53,7 @@ Recipes add features that no workflow generates by default. Use one only when th
 | Push changes to frontends in real time | `references/recipes/realtime-push.md` |
 | Share core code between bounded contexts (`app/lib`) | `references/recipes/app-lib.md` |
 | Take over an existing PostgreSQL database and its Alembic history | `references/recipes/brownfield-migration.md` |
+| Deploy an HTTP and PostgreSQL API without a broker | `references/recipes/http-sql.md` |
 
 ## Rules
 

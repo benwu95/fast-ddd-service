@@ -10,6 +10,7 @@
 | `kernel/src/fast_ddd_adapter/controller.py` | Command 與 batch fallback |
 | `kernel/src/fast_ddd_adapter/repository.py` | Tenant、版本、事件與 archive |
 | `kernel/src/fast_ddd_adapter/messaging.py` | MQ envelope、inbox、commit 後發送 |
+| `kernel/src/fast_ddd_adapter/task_queue.py` | 獨立的工作佇列 Protocol |
 | `kernel/src/fast_ddd_adapter/tasks.py` | 同交易寫入 PgQueuer |
 | `kernel/src/fast_ddd_adapter/migrations/` | Kernel Alembic branch |
 | `kernel/src/fast_ddd_adapter/http_client.py` | HTTP timeout、retry 與 tracing |
@@ -32,6 +33,7 @@
 1. 新增 repository → 宣告 `RepositoryBase[Id, A, M]`、tenant scope → model 映射與 tenant tests。
 2. 修改 rollback → session journal／mark／restore（含 `Mark.dispatched`）→ metadata、事件順序、hook 重入、連鎖計數與 commit 失敗測試。
 3. 修改外部 I/O → HTTP client／messaging → producer／consumer 與 status／error metrics 測試。
+4. 修改工作佇列 → infrastructure 從 `task_queue.py` 匯入 Protocol，`tasks.py` 維持原路徑的匯出。以獨立 Python 行程確認純 HTTP／SQL 組裝不載入 PgQueuer 或 croniter。
 
 ## Ripple Effects
 - 事件 dispatch 在交易內，分派前檢查連鎖世代與事件總數；after-commit hooks 在外層 commit 後執行。

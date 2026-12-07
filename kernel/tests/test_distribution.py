@@ -3,7 +3,12 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import get_type_hints
 from zipfile import ZipFile
+
+import pytest
+
+from fast_ddd_adapter.infrastructure import KernelInfrastructure, configure, task_queue
 
 
 def test_wheel_contains_runtime_types_and_migrations_without_test_branch(tmp_path: Path) -> None:
@@ -103,3 +108,95 @@ def test_runtime_packages_import_without_the_realtime_extra() -> None:
         "fast_ddd_port.realtime",
     ]
     assert all("install fast-ddd-kernel[realtime]" in line for line in errors)
+
+
+_HTTP_SQL_IMPORT_PROBE = """
+import asyncio
+import importlib
+import sys
+
+effects = []
+forbidden_events = {
+    "socket.connect", "socket.getaddrinfo", "subprocess.Popen",
+    "os.exec", "os.fork", "os.forkpty", "os.posix_spawn", "os.spawn", "os.system",
+}
+
+def reject_effect(event, args):
+    if event in forbidden_events:
+        effects.append(event)
+        raise AssertionError(f"Unexpected audit event: {event}")
+
+sys.addaudithook(reject_effect)
+
+def create_app():
+    from fastapi import FastAPI
+
+    from fast_ddd.event_bus import EventBus
+    from fast_ddd_adapter.http_client import create_http_client
+    from fast_ddd_adapter.infrastructure import (
+        configure, create_engine, create_session_factory, infrastructure,
+    )
+    from fast_ddd_port.auth import JwtVerifier
+    from fast_ddd_port.http import install_kernel
+    from fast_ddd_port.settings import JwtSettings, KernelSettings
+
+    settings = KernelSettings(
+        service_name="http-sql-probe",
+        database_url="postgresql+asyncpg://probe:probe@127.0.0.1:1/probe",
+        jwt=JwtSettings(
+            issuer="probe", audience="probe", jwks_url="http://127.0.0.1:1/jwks.json",
+            user_id_claim="sub", organization_id_claim="org", permissions_claim="scope",
+            permissions_format="space_separated",
+        ),
+    )
+    engine = create_engine(settings.database_url, application_name=settings.service_name)
+    session_factory = create_session_factory(engine)
+    configure(session_factory=session_factory, event_bus=EventBus())
+    assert infrastructure().task_queue is None
+
+    async def compose():
+        try:
+            async with create_http_client("jwks", base_url="", timeout=5.0) as client:
+                app = FastAPI()
+                install_kernel(
+                    app, settings=settings, verifier=JwtVerifier(settings.jwt, client),
+                    engine=engine, session_factory=session_factory,
+                )
+                return app
+        finally:
+            await engine.dispose()
+
+    return asyncio.run(compose())
+
+target = sys.argv[1]
+if target == "http-factory":
+    create_app()
+else:
+    importlib.import_module(target)
+
+loaded = sorted(name for name in sys.modules if name.partition(".")[0] in {"pgqueuer", "croniter"})
+assert not loaded, f"Unexpected task queue modules: {loaded}"
+assert not effects, effects
+"""
+
+
+@pytest.mark.parametrize(
+    "target", ["fast_ddd_port.auth", "fast_ddd_adapter.infrastructure", "http-factory"]
+)
+def test_http_sql_composition_does_not_load_pgqueuer_or_start_io(target: str) -> None:
+    result = subprocess.run(
+        [sys.executable, "-I", "-c", _HTTP_SQL_IMPORT_PROBE, target],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_legacy_task_queue_import_resolves_to_infrastructure_protocol() -> None:
+    from fast_ddd_adapter.tasks import TaskQueue
+
+    assert get_type_hints(KernelInfrastructure)["task_queue"] == TaskQueue | None
+    assert get_type_hints(configure)["task_queue"] == TaskQueue | None
+    assert get_type_hints(task_queue)["return"] is TaskQueue

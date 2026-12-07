@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import (
 from fast_ddd.context import tenant_exemption
 from fast_ddd.event_bus import EventBus
 from fast_ddd_adapter.observability import instrument_engine
-from fast_ddd_adapter.tasks import TaskQueue
+from fast_ddd_adapter.task_queue import TaskQueue
 
 logger = logging.getLogger(__name__)
 

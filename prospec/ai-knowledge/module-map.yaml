@@ -51,8 +51,8 @@ modules:
       used_by:
         - example
         - template
-    last_verified: 2026-11-07T07:52:53.697Z
-    source_digest: source-v1:48f71dce3159382fa04cb3546912f234e798eab93dfbc0c31e9f3169bf9a23f2
+    last_verified: 2026-12-07T08:53:18.877Z
+    source_digest: source-v1:4df1e18ac1c4a5e0d71a76f1d51f007ad61bf85cbb8b3175f10b5c90af81bac8
   - name: template
     description: 產生可直接客製化的單服務骨架，驗證更新合併與框架 example 漂移
     paths:

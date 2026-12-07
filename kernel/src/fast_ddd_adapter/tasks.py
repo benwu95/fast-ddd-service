@@ -1,7 +1,7 @@
 import json
 from collections.abc import Mapping
 from datetime import timedelta
-from typing import Protocol, cast
+from typing import cast
 from uuid import UUID
 
 import asyncpg
@@ -14,23 +14,7 @@ from fast_ddd.context import current_trace_id
 from fast_ddd.serialization import JsonValue
 from fast_ddd_adapter.observability import meter
 from fast_ddd_adapter.session import current_session_provider
-
-
-class TaskQueue(Protocol):
-    """Background work that must not be lost: enqueued in the caller's transaction."""
-
-    async def enqueue(
-        self,
-        task_name: str,
-        data: Mapping[str, JsonValue],
-        *,
-        organization_id: UUID | None,
-        delay: timedelta | None = None,
-        dedupe_key: str | None = None,
-    ) -> bool:
-        """False when a job with the same ``dedupe_key`` is still waiting or running."""
-        ...
-
+from fast_ddd_adapter.task_queue import TaskQueue as TaskQueue
 
 TRACE_HEADER = "trace-id"
 TASK_VERSION = 1

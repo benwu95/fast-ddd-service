@@ -1,9 +1,9 @@
 ---
 feature: service-template
 status: active
-last_updated: 2026-12-07
+last_updated: 2026-12-08
 story_count: 10
-req_count: 17
+req_count: 18
 ---
 
 # service-template
@@ -225,21 +225,23 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 ### US-10: 依 recipe 加入非預設功能 [P0]
 
-作為在服務 repo 中以 agent 開發的後端開發者，我要在需要 export、其他批次操作、archive 快照、operation history、批次 event handler、即時推播、跨 bounded context 的共用程式碼、接管既有 PostgreSQL schema 與 Alembic 歷史，或獨立部署 HTTP／PostgreSQL API 時，由 `fast-ddd` 依 recipe 加入，以便這些功能只在要求時出現，並沿用 kernel 實際提供的 API 與必要測試。
+作為在服務 repo 中以 agent 開發的後端開發者，我要在需要 export、其他批次操作、archive 快照、operation history、批次 event handler、即時推播、跨 bounded context 的共用程式碼、接管既有 PostgreSQL schema 與 Alembic 歷史、獨立部署 HTTP／PostgreSQL API，或保留 legacy 資料表的字串 ID、composite key、字串 tenant claim 與 epoch-second 時間時，由 `fast-ddd` 依 recipe 加入，以便這些功能只在要求時出現，並沿用 kernel 實際提供的 API 與必要測試。
 
 **Acceptance Scenarios:**
-- WHEN 檢視 `fast-ddd`，THEN SKILL.md 的 Recipes 表列出九份 recipe，每份寫明採用時機、修改範圍、步驟與必要測試，並註明只在使用者要求時採用。
+- WHEN 檢視 `fast-ddd`，THEN SKILL.md 的 Recipes 表列出十份 recipe，每份寫明採用時機、修改範圍、步驟與必要測試，並註明只在使用者要求時採用。
 - WHEN 檢查 recipe 引用的 kernel 名稱與關鍵字參數，THEN 都能在 kernel 解析。
 - WHEN 依 export recipe 匯出，THEN 匯出筆數有上限，超過時以 422 拒絕整個請求。
 - WHEN 框架 CI 在產生的服務套用 `app/lib` recipe，THEN 服務的 `make check` 通過；未套用 contract 變更時失敗。
 - WHEN 框架 CI 對多 schema 的 legacy fixture 套用 brownfield migration recipe，THEN 服務接手既有 version table 與資料、rollback floor 仍有效，刻意的 schema 差異使服務的 migration 測試失敗。
 - WHEN 框架 CI 在乾淨生成的服務套用 HTTP／PostgreSQL recipe，THEN 可在未設定 `RABBITMQ_URL` 時執行 migrations、啟動 Uvicorn、驗證認證 SQL 與資料庫故障，並完成資源關閉。
+- WHEN 框架 CI 在乾淨生成的服務套用 legacy identity recipe，THEN 服務 `make check` 通過；PK 欄位順序對調、時間改存毫秒或移除 tenant 條件時，各自指名的服務測試失敗。
 
 #### REQ-TEMPLATE-013: skill 的非預設功能 recipe
 服務內的 `fast-ddd` 以 recipe 提供非預設功能的做法，使用者要求時才加入服務。
 - WHEN 使用者要求 export、batch-create／update／delete 或其他批次操作、archive 快照、operation history、批次 event handler、即時推播、服務內跨 bounded context 的共用程式碼，或接管既有 PostgreSQL schema 與 Alembic 歷史，THEN skill 經 SKILL.md 的 Recipes 表找到對應 recipe，依其採用時機、修改檔案、步驟與必要測試加入，完成條件為 `make check` 通過；未要求時不產生這些功能。
 - WHEN 使用者要求 HTTP／PostgreSQL API 獨立部署，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-017 的組裝 recipe。
-- WHEN 檢查 recipe，THEN Recipes 表所列的九份 recipe 都有採用時機、修改範圍、步驟與必要測試，引用的路徑、測試名稱、kernel 名稱與關鍵字參數都存在。
+- WHEN 使用者要求保留資料表既有的字串 ID 或 composite key、字串 tenant claim 與 epoch-second 時間，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-018 的對應 recipe。
+- WHEN 檢查 recipe，THEN Recipes 表所列的十份 recipe 都有採用時機、修改範圍、步驟與必要測試，引用的路徑、測試名稱、kernel 名稱與關鍵字參數都存在。
 - WHEN 依 export recipe 匯出，THEN 匯出筆數有上限，超過時整個請求以 422 拒絕且不截斷，試算表中的字串一律寫成文字而非公式。
 
 ---
@@ -269,6 +271,19 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN HTTP API 結束，THEN 關閉 engine、JWKS client 與 telemetry。HTTP API 組裝及生命週期不建立 broker，也不啟動 consumer 或 worker。
 - WHEN 服務已有其他 transport 或需要額外 client，THEN recipe 說明獨立 consumer 的部署入口，以及由取得資源的程序登記 shutdown。
 - WHEN 框架驗證 recipe，THEN 從生成服務套用實際 patch 並執行 PostgreSQL、HTTP 與生命週期驗收，原三角色 lifecycle 與 template drift 也必須通過。
+
+---
+
+
+#### REQ-TEMPLATE-018: legacy 身分、tenant 與時間對應 recipe 與框架驗收
+服務內 `fast-ddd` 提供 opt-in recipe，以服務自有的 domain、repository 與 ORM mapping 保留既有字串 ID、composite key、JWT 內的字串 tenant claim 與整數 epoch-second 時間，交易沿用 kernel 的 `execute()`，認證沿用 kernel 的 JWT 驗證。
+- WHEN 套用 recipe 的 worked example 並在 PostgreSQL 寫入再讀回資料，THEN 非 UUID 字串 ID、composite key 欄位順序、整數秒與 NULL 與寫入值及 DB 欄位值相同。
+- WHEN 請求帶合法 tenant claim，THEN 該 tenant 的讀寫成功，回應的 ID 為原字串、時間為整數秒或 `null`，沒有資料的 tenant 列出空清單；WHEN 缺少 tenant claim，THEN 回 403；WHEN claim 不是符合欄位長度與 pattern 的非空字串，THEN 回 401。
+- WHEN 請求讀取、更新或刪除其他 tenant 的資料列，THEN 回 404；WHEN 同 tenant 重複建立同一 composite key，THEN 回 409；WHEN create body 或 path 的 ID 違反 recipe 的字元與長度 pattern，或時間不是整數、超出 0 至 BIGINT 上限，THEN 回 422；path 上的空 segment 或 `/` 由 routing 回 404；每個被拒絕的請求都不改變 DB 資料列。
+- WHEN 檢視 recipe 的採用時機，THEN 列出可直接採用 kernel aggregate／auth contract 的條件、本 recipe 的封閉前提與各自的檢查方式、改用服務自有 mapping 會放棄的 kernel 能力與後果、轉換須符合的無損、時鐘、單位與 NULL 規則與授權仍只依 JWT 判斷，並以 brownfield migration recipe 的接管步驟與 schema 比對作為既有資料表的 schema 驗證。
+- WHEN 既有系統不符 recipe 的任一前提，THEN recipe 判定不適用，並指引改為一次轉換資料後走 aggregate 工作流程，或先詢問使用者如何建模。
+- WHEN 使用者要求保留 legacy 身分且符合 recipe 三項前提的資料表，THEN SKILL.md 與 bounded-context workflow 導向此 recipe，取代 REQ-TEMPLATE-011 對它指定的 aggregate 工作流程與測試；recipe 以白名單逐條列出仍適用的規則與章節內的例外，未列的規則、其他 aggregate 工作流程與 recipe 不適用於該資料表。
+- WHEN 框架驗證 recipe，THEN 從生成服務套用實際 patch 後服務 `make check` 通過；PK 欄位順序對調、時間改存毫秒或移除 tenant 條件時，各自指名的服務測試失敗，同檔其他測試仍通過；以預設答案生成的服務、三角色 lifecycle 與 template drift 檢查仍通過。
 
 ---
 
@@ -307,6 +322,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-08 | add-legacy-identity-recipe | ADDED REQ-TEMPLATE-018; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-018, REQ-TEMPLATE-013 |
 | 2026-12-07 | add-http-sql-recipe | ADDED REQ-TEMPLATE-017; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-017, REQ-TEMPLATE-013 |
 | 2026-12-06 | exclude-prospec-from-checks | MODIFIED REQ-TEMPLATE-016 | REQ-TEMPLATE-016 |
 | 2026-12-06 | exclude-knowledge-from-checks | ADDED REQ-TEMPLATE-016 | REQ-TEMPLATE-016 |

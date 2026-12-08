@@ -1,6 +1,6 @@
 ---
 name: fast-ddd
-description: Build and change this fast-ddd service, including bounded contexts, aggregates, domain commands, batch operations, event handlers, MQ consumers, background tasks and cron schedules, following the fast-ddd kernel's layering and conventions; on request also adds exports, batch-create/update/delete, archive snapshots, operation history, batch event handlers, realtime push, shared app/lib code or the takeover of an existing PostgreSQL database and its Alembic history; also sets up secret protection for the agent host.
+description: Build and change this fast-ddd service, including bounded contexts, aggregates, domain commands, batch operations, event handlers, MQ consumers, background tasks and cron schedules, following the fast-ddd kernel's layering and conventions; on request also adds exports, batch-create/update/delete, archive snapshots, operation history, batch event handlers, realtime push, shared app/lib code or the takeover of an existing PostgreSQL database and its Alembic history, or tables that keep a legacy identity (string ids, composite keys, a string tenant claim, epoch-second times); also sets up secret protection for the agent host.
 ---
 
 # fast-ddd
@@ -24,6 +24,7 @@ Before reading or changing anything else, run `make kernel-version` from the ser
 - Pick the workflow that matches the request, read its file, and load only the rules and reference code it lists.
 - `references/example/` is a read-only copy of the framework's billing reference service. Copy its patterns into this service's own files; never import from it or edit it.
 - Generate only what the user asked for. A new aggregate gets list, get, create, PATCH and delete; anything else needs an explicit request.
+- A table that must keep its legacy identity (string ids or a composite key, a string tenant claim, integer epoch times) and meets the three premises in the "When to use" section of `references/recipes/legacy-identity.md` follows that recipe instead of `references/workflows/aggregate.md`; the unit is the table, not the whole context. The domain-command, batch-operation and event-handler workflows, the batch-operations, archive-snapshot and operation-history recipes and `references/decisions.md` do not apply to that table, and the recipe covers CRUD only.
 - A code workflow is done when `make check` passes from the service root, including the tests the workflow requires.
 
 ## Workflows
@@ -54,6 +55,7 @@ Recipes add features that no workflow generates by default. Use one only when th
 | Share core code between bounded contexts (`app/lib`) | `references/recipes/app-lib.md` |
 | Take over an existing PostgreSQL database and its Alembic history | `references/recipes/brownfield-migration.md` |
 | Deploy an HTTP and PostgreSQL API without a broker | `references/recipes/http-sql.md` |
+| Keep a table's legacy identity: string ids or a composite key, a string tenant claim and epoch-second times | `references/recipes/legacy-identity.md` |
 
 ## Rules
 

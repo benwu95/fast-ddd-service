@@ -34,9 +34,11 @@ RECIPES = (
     "app-lib",
     "brownfield-migration",
     "http-sql",
+    "legacy-identity",
 )
 RECIPE_SECTIONS = ("When to use", "Files to change", "Steps", "Required tests")
 RECIPE_KERNEL_APIS = {
+    "legacy-identity": ("execute", "register_constraint_error", "current_principal"),
     "batch-event-handler": ("subscribe_batch", "apply_event_batch"),
     "realtime-push": (
         "create_realtime_emitter",
@@ -51,6 +53,22 @@ BROWNFIELD_PREMISES = (
     ("default schema", "kernel"),
     ("major",),
 )
+LEGACY_IDENTITY_PREMISES = (("claim", "JWT"), ("path", "pattern"), ("epoch", "unit"))
+# (rule file, section) pairs that still apply to a table that keeps its legacy identity
+LEGACY_IDENTITY_RULES = (
+    ("layering", "Dependency rules"),
+    ("layering", "Shared code"),
+    ("layering", "Layers"),
+    ("api", "Status codes"),
+    ("api", "Error codes"),
+    ("api", "Naming"),
+    ("api", "Routing"),
+    ("security", "Authentication and authorization"),
+    ("security", "Tenant isolation"),
+    ("time-and-serialization", "Serialization"),
+    ("testing", "Test infrastructure"),
+)
+LEGACY_IDENTITY_ROUTE = "references/recipes/legacy-identity.md"
 BROWNFIELD_BOUNDARIES = (
     "Split DDL",
     "Composite primary key order",
@@ -295,9 +313,22 @@ def test_cited_test_names_exist_in_the_reference_copy() -> None:
         for path in markdown_files()
         for name in re.findall(r"`(test_\w+)`", path.read_text())
     }
+    # A recipe may also cite the tests its own worked example adds.
+    patched = {
+        (path.relative_to(SKILL_DIR).as_posix(), name)
+        for path in markdown_files()
+        for name in re.findall(r"^\+(?:async )?def (test_\w+)", path.read_text(), re.MULTILINE)
+    }
 
     assert cited
-    assert sorted((path, name) for path, name in cited if name not in defined) == []
+    assert (
+        sorted(
+            (path, name)
+            for path, name in cited
+            if name not in defined and (path, name) not in patched
+        )
+        == []
+    )
 
 
 def resolve_kernel_name(qualified: str) -> object:
@@ -496,3 +527,59 @@ def test_brownfield_recipe_steps_follow_the_takeover_order() -> None:
     assert first == sorted(first), dict(zip(BROWNFIELD_STEP_ORDER, first, strict=True))
     assert "version_table_schema" in "".join(steps)
     assert "recursive_version_locations" in "".join(steps)
+
+
+def test_legacy_identity_recipe_lists_each_premise_with_its_check() -> None:
+    when = section(recipe("legacy-identity"), "When to use")
+    premises = numbered_items(when)
+
+    assert len(premises) == len(LEGACY_IDENTITY_PREMISES), premises
+    for premise, words in zip(premises, LEGACY_IDENTITY_PREMISES, strict=True):
+        assert all(word in premise for word in words), (words, premise)
+        assert "Check:" in premise, premise
+    assert "`references/recipes/brownfield-migration.md`" in when
+    assert "`references/workflows/aggregate.md`" in when
+
+
+def test_legacy_identity_whitelist_names_existing_rule_sections() -> None:
+    rows = markdown_rows(section(recipe("legacy-identity"), "Rules that still apply"))
+    listed: list[tuple[str, str]] = []
+
+    for path, scope, exceptions in rows:
+        rule = re.fullmatch(r"`references/rules/([\w-]+)\.md`", path)
+        assert rule, path
+        heading = scope.split(":", 1)[0]
+        listed.append((rule.group(1), heading))
+        rule_section = section(
+            (SKILL_DIR / f"references/rules/{rule.group(1)}.md").read_text(), heading
+        )
+        for quoted in re.findall(r'"([^"]+)"', scope + exceptions):
+            assert quoted in rule_section, (path, heading, quoted)
+
+    assert listed == list(LEGACY_IDENTITY_RULES)
+
+
+def test_legacy_identity_tables_are_routed_away_from_the_aggregate_workflow() -> None:
+    _, body = frontmatter(SERVICE_SKILL)
+    workflow = (SKILL_DIR / "references/workflows/bounded-context.md").read_text()
+    routes = [
+        line
+        for text in (section(body, "How to use this skill"), section(workflow, "When to use"))
+        for line in text.splitlines()
+        if "the unit is the table" in line
+    ]
+
+    assert len(routes) == 2, routes
+    for route in routes:
+        assert LEGACY_IDENTITY_ROUTE in route, route
+        assert "instead of `references/workflows/aggregate.md`" in route, route
+        assert "three premises" in route, route
+    no_aggregate = [
+        line
+        for line in section(workflow, "When to use").splitlines()
+        if "A context with no aggregate" in line
+    ]
+    assert len(no_aggregate) == 1, no_aggregate
+    for text in (no_aggregate[0], *(section(workflow, h) for h in ("Steps", "Required tests"))):
+        assert LEGACY_IDENTITY_ROUTE in text, text
+    assert "legacy identity" in section(workflow, "Rules to load")

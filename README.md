@@ -32,7 +32,7 @@ FastAPI、Pydantic v2、SQLAlchemy 2.1（async）、Alembic、PostgreSQL、FastS
 
 - **工作流程**：bounded context、aggregate（預設只產生 list、get、create、PATCH、delete）、domain 指令、批次操作、event handler、MQ consumer、背景工作與 cron、機密保護。
 - **規則與決策紀錄**：分層、時間與序列化、API、資安、測試，以及程式碼讀不出來的設計理由。
-- **Recipe**：非預設功能，只在使用者要求時才加入：匯出（有筆數上限）、其他批次操作、archive 快照、operation history、批次 event handler、即時推播、服務內跨 bounded context 的共用程式碼（`app/lib`）、接管既有 PostgreSQL 資料庫與 Alembic 歷史。
+- **Recipe**：非預設功能，只在使用者要求時才加入：匯出（有筆數上限）、其他批次操作、archive 快照、operation history、批次 event handler、即時推播、服務內跨 bounded context 的共用程式碼（`app/lib`）、接管既有 PostgreSQL 資料庫與 Alembic 歷史、保留 legacy 資料表的字串 ID、composite key、字串 tenant claim 與 epoch-second 時間。
 
 skill 的索引在 [`template/.agents/skills/fast-ddd/SKILL.md.jinja`](template/.agents/skills/fast-ddd/SKILL.md.jinja)。
 

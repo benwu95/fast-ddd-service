@@ -106,7 +106,11 @@ def test_update_preserves_initialization_business_lock_and_migration_bytes(
     replace_once(
         service / "pyproject.toml", '"fast-ddd-kernel",', '"fast-ddd-kernel",\n    "packaging>=25",'
     )
-    run(service, "uv", "lock")
+    project = tomllib.loads((service / "pyproject.toml").read_text())
+    if "git" in project["tool"]["uv"]["sources"]["fast-ddd-kernel"]:
+        revision = git(source, "rev-parse", "HEAD")
+        replace_once(service / "pyproject.toml", 'tag = "v0.1.0"', f'rev = "{revision}"')
+    run(service, "uv", "lock", "--upgrade-package", "fast-ddd-kernel")
     run(service, "uv", "lock", "--check")
     for filename in INITIALIZATION_FILES[1:]:
         path = service / filename
@@ -162,6 +166,7 @@ def test_update_preserves_initialization_business_lock_and_migration_bytes(
         "0001_orders.py",
     ]
     run(service, "uv", "lock", "--check")
+    run(service, "make", "kernel-version")
 
 
 def test_missing_initialization_files_rebuild_from_new_defaults(

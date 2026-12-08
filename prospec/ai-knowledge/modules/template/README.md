@@ -9,7 +9,7 @@
 
 | File | Purpose |
 |------|---------|
-| `copier.yml` | 來源、初始化保護與持久化答案；`kernel_version`（`when: false`）隨 template revision 渲染、不寫入 answers |
+| `copier.yml` | 來源、初始化保護與 answers；隱藏欄位 `kernel_version` 隨 template revision 渲染，`kernel_git_rev` 選用完整 Git commit |
 | `template/` | 三角色、工具與通用測試起始實作 |
 | `scripts/check_template.py` | snapshot、唯一漂移判定與 skill 參考副本清單（`REFERENCE_SOURCES`） |
 | `scripts/template-ownership.json` | 框架歷史受管路徑，保留退役偵測 |
@@ -44,7 +44,7 @@
 
 - 外層皆可修改；下游用 update 合併，recopy 覆寫只用於框架同步／隔離驗收。
 - example answers 使用 `..`、workspace、baseline=false；baseline 不由來源重算。
-- 僅初始化路徑刪除後可能重建；kernel 升級須手動改相依與 lock。
+- 僅初始化路徑刪除後可能重建；kernel tag、rev 或 path 升級皆手動改服務相依並重鎖。Git pin 保存於服務的 `pyproject.toml`，重建缺檔時重新提供 `kernel_git_rev`。
 - Copier exit 0 仍可能有衝突；Git unmerged、merge-conflict gate 與完整品質皆須通過。
 - HTTP Git 僅綁 loopback；host／Linux builder 沿用同一 URL 與 lock，finally 清理。
 - root `make check` 不讀 `prospec/`（snapshot、`make merge-conflict` 皆排除），`exclude_knowledge` 依此成立，archive 改寫 spec 也不需重跑；新 gate 同樣排除。

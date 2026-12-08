@@ -33,6 +33,9 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 在 repo 外以 git 或 path kernel 來源建立服務，THEN 兩種產物各使用自己的 lock／venv 通過完整品質檢查；git 不依賴 sibling kernel，無效來源／版本明確失敗。
 - WHEN 初始化與檢視服務，THEN `app/`、`tests/`、`alembic/` 沒有 Invoice／Customer／notification 業務或假 bounded context，skill 的參考副本不被 ruff、pyright、pytest、coverage 與 import-linter 檢查或載入；不需 notification 設定，必要 worker 設定與擴充入口可用，不含 agent host 設定，`.gitignore` 排除機密檔案，真實機密不寫入追蹤檔案，lock 可追蹤。
 - WHEN example 重新產生骨架，THEN kernel 仍來自同 repo workspace，使用正確環境；版本 pin 使用明確版本，不取模板 commit 字串代替。
+- WHEN 以 Git 模式生成服務且未提供 `kernel_git_rev`，THEN Git 來源仍渲染為 `v<kernel_version>` tag。
+- WHEN 以 Git 模式提供 40 位十六進位 `kernel_git_rev`，THEN 服務的 `pyproject.toml` 將它渲染為 kernel 的 Git rev，可用對應的 lock 執行 frozen sync；template ref 由操作者另行指定。
+- WHEN 提供非空的 pin 且格式無效或來源模式為 path／workspace，THEN Copier 回報輸入錯誤。
 
 ---
 
@@ -93,6 +96,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 新 template 需要升級 kernel，THEN 指引明訂相依、lock 與品質驗證操作；不覆蓋服務新增相依，不將 template 更新視為 kernel 已升級。
 - WHEN 初始化檔刪除後重新產生，THEN 按明訂重建規則處理，不因此建立第二個 migration root；更新失敗可由事前 Git checkpoint 檢視／撤回，生成流程不執行 DB migration。
 - WHEN 依操作指引升級客製化服務，THEN 使用合併更新；覆寫重新產生只用於框架 example 同步與隔離驗收，明訂可能覆掉客製化，不作為下游一般升級流程。
+- WHEN 使用 kernel commit pin，THEN 指引說明如何記錄精確 template commit、lock 中解析出的 kernel commit 與 lock SHA-256；更新時保留服務相依，手動編輯服務的 rev 並重鎖。
 
 ---
 
@@ -159,12 +163,13 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 
 #### REQ-TEMPLATE-009: 服務的 kernel 版本檢查
-服務以確定性的檢查比對 skill 對應的 kernel 版本與 lock 中的版本，不一致時品質檢查與 skill 都停止。
-- WHEN lock 中 `fast-ddd-kernel` 的版本等於 skill 對應的 `kernel_version`，THEN 版本檢查以 exit 0 結束。
+服務以確定性的檢查比對 skill 對應的 kernel 版本與 lock 中的版本，對完整 Git rev 另比對 resolved SHA。不一致時品質檢查與 skill 都停止。
+- WHEN lock 中 `fast-ddd-kernel` 的版本等於 skill 對應的 `kernel_version`，且沒有宣告須比對的完整 Git rev，THEN 版本檢查以 exit 0 結束。
 - WHEN 兩者不同、lock 不存在、lock 中沒有 `fast-ddd-kernel`，或無法取得任一邊的版本，THEN 版本檢查以非 0 結束並列出兩邊的值與升級說明，不修改任何檔案。
 - WHEN 服務以 workspace 模式取得 kernel，THEN 檢查讀 workspace 根目錄的 `uv.lock`；git 與 path 模式讀服務根目錄的 `uv.lock`。
 - WHEN 執行服務的 `make check`，THEN 版本檢查是其中一步。
 - WHEN 版本不一致時要求 `fast-ddd` 執行工作流程，THEN skill 在修改任何檔案前停止並指向升級說明。
+- WHEN 服務設定完整 Git rev 且套件版本與 resolved SHA 都相符，THEN `make kernel-version` 成功；當 resolved SHA 缺少或不相符，即使版本一致也會以非零結束並列出預期與實際軟體來源 commit。
 
 ---
 
@@ -335,6 +340,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-08 | pin-kernel-git-revisions | MODIFIED REQ-TEMPLATE-001; MODIFIED REQ-TEMPLATE-004; MODIFIED REQ-TEMPLATE-009 | REQ-TEMPLATE-001, REQ-TEMPLATE-004, REQ-TEMPLATE-009 |
 | 2026-12-08 | add-brownfield-http-policy-recipe | ADDED REQ-TEMPLATE-019; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-019, REQ-TEMPLATE-013 |
 | 2026-12-08 | add-legacy-identity-recipe | ADDED REQ-TEMPLATE-018; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-018, REQ-TEMPLATE-013 |
 | 2026-12-07 | add-http-sql-recipe | ADDED REQ-TEMPLATE-017; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-017, REQ-TEMPLATE-013 |

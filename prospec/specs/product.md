@@ -59,7 +59,7 @@ Phase 1 交付可安裝的 kernel 與可執行的 billing Invoice 參考服務�
 
 ### service-template
 
-產生具有自有 lock／venv、三種執行角色與 migrations 的空服務；開發者可直接客製化外層，選擇更新時合併修改並處理衝突。框架 CI 驗證 example 漂移與分發產物。服務 skill 提供既有 FastAPI 的 HTTP 契約驗收 recipe。
+產生具有自有 lock／venv、三種執行角色與 migrations 的空服務；開發者可直接客製化外層，選擇更新時合併修改並處理衝突。Git 來源可選用完整 kernel commit 並核對 lock 的實際來源。框架 CI 驗證 example 漂移與分發產物。服務 skill 提供既有 FastAPI 的 HTTP 契約驗收 recipe。
 → [features/service-template.md](features/service-template.md)
 
 ## Core User Stories Summary

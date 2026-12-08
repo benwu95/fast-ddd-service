@@ -22,7 +22,7 @@
 ## Public API
 
 - `make template-references`（`--sync-references`）— 產生參考副本、recopy example、登記 ownership。
-- 服務的 `make kernel-version` — `check_kernel_version.py` 比對 SKILL.md 的 `Kernel version`／`Kernel lock` 與 lock，是服務 `make check` 的第一步。
+- 服務的 `make kernel-version` — 比對 SKILL.md 的 `Kernel version` 與指定 lock。依 Python 套件名稱正規化查找服務的單一 Git source，宣告完整 rev 時再比對 lock 的 resolved commit。這是服務 `make check` 的第一步。
 
 ## Dependencies
 
@@ -40,7 +40,7 @@
 
 - Copier 9.19.1 update 會刪除 template 退役的追蹤檔，服務修改過也無衝突（如 `.claude/settings.json`）；服務已有實體 `.claude/skills` 目錄時 update 失敗。
 - 複製產物做 update 測試時保留 symlink（`copytree(symlinks=True)`），否則 `.claude/skills` 被展開成目錄。
-- `make` 在 recipe 失敗時一律 exit 2，skill 以失敗訊息前綴判斷版本不一致；`-d kernel_version` 覆寫只供框架測試，服務以覆寫值建立後 update 會在 SKILL.md 產生衝突。
+- `make` 在 recipe 失敗時一律 exit 2，skill 以固定前綴辨識檢查失敗；`-d kernel_version` 覆寫只供框架測試，服務以覆寫值建立後 update 會在 SKILL.md 產生衝突。
 - template 的 `ruff.toml` 排除 `.agents`；參考副本不進服務的 ruff、pyright、pytest、coverage 與 import-linter。
 - `legacy-identity.md` 的「Rules that still apply」表由 contract test 對照規則檔的 `##` heading 與引號內的 bullet 文字；改 `references/rules/` 的 heading 或被引用的 bullet 時同步該表。
 

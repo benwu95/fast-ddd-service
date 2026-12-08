@@ -15,8 +15,8 @@ This skill is written for fast-ddd-kernel `{{ kernel_version }}`.
 Before reading or changing anything else, run `make kernel-version` from the service root, the directory that contains `.copier-answers.yml`.
 
 - The command succeeds: continue.
-- The output contains `fast-ddd kernel version check failed`: stop without modifying any file. The locked kernel does not match the version this skill describes, or the lock is missing, so the rules and reference code may be wrong for this service. Show the output to the user and point them to the section "可選的骨架更新" in `docs/template-operations.md`, which updates the template and the kernel together.
-- It fails without that message: stop, show the output and say that the check could not run, for example because `uv` could not start. This is not a version mismatch. `make` exits with 2 whenever its recipe fails, so judge by the message, not by the exit code.
+- The output contains `fast-ddd kernel version check failed`: stop without modifying any file. The check reports version or pinned commit differences and inputs it could not read. Show the output to the user and point them to the section "可選的骨架更新" in `docs/template-operations.md` for the upgrade and re-lock procedure.
+- It fails without that message: stop, show the output and say that the check could not run, for example because `uv` could not start. Use the message to distinguish the failure because `make` exits with 2 whenever its recipe fails.
 
 ## How to use this skill
 

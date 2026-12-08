@@ -1,0 +1,138 @@
+{
+  "components": {
+    "#/components/schemas/RecordData": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "RecordData",
+      "type": "object"
+    },
+    "#/components/schemas/RecordInput": {
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/RecordData"
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "title": "RecordInput",
+      "type": "object"
+    },
+    "#/components/schemas/RecordReceipt": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "recordId": {
+          "title": "Recordid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "recordId",
+        "name"
+      ],
+      "title": "RecordReceipt",
+      "type": "object"
+    },
+    "#/components/schemas/Rejection": {
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "title": "Rejection",
+      "type": "object"
+    }
+  },
+  "operation": {
+    "parameters": [
+      {
+        "in": "path",
+        "name": "record_id",
+        "required": true,
+        "schema": {
+          "title": "Record Id",
+          "type": "string"
+        }
+      }
+    ],
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/RecordInput"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/RecordReceipt"
+            }
+          }
+        },
+        "description": "Successful Response"
+      },
+      "401": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Rejection"
+            }
+          }
+        },
+        "description": "Unauthorized"
+      },
+      "422": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Rejection"
+            }
+          }
+        },
+        "description": "Unprocessable Content"
+      },
+      "500": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Rejection"
+            }
+          }
+        },
+        "description": "Internal Server Error"
+      }
+    },
+    "summary": "Post Record"
+  },
+  "operation_id": "saveRecord"
+}

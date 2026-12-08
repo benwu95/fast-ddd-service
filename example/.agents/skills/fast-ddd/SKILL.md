@@ -1,6 +1,6 @@
 ---
 name: fast-ddd
-description: Build and change this fast-ddd service, including bounded contexts, aggregates, domain commands, batch operations, event handlers, MQ consumers, background tasks and cron schedules, following the fast-ddd kernel's layering and conventions; on request also adds exports, batch-create/update/delete, archive snapshots, operation history, batch event handlers, realtime push, shared app/lib code or the takeover of an existing PostgreSQL database and its Alembic history, or tables that keep a legacy identity (string ids, composite keys, a string tenant claim, epoch-second times); also sets up secret protection for the agent host.
+description: Build and change this fast-ddd service, including bounded contexts, aggregates, domain commands, batch operations, event handlers, MQ consumers, background tasks and cron schedules, following the fast-ddd kernel's layering and conventions; on request also adds exports, batch-create/update/delete, archive snapshots, operation history, batch event handlers, realtime push, shared app/lib code or the takeover of an existing PostgreSQL database and its Alembic history, or tables that keep a legacy identity (string ids, composite keys, a string tenant claim, epoch-second times), or preserves an existing FastAPI service's HTTP policy during takeover; also sets up secret protection for the agent host.
 ---
 
 # fast-ddd
@@ -56,6 +56,7 @@ Recipes add features that no workflow generates by default. Use one only when th
 | Take over an existing PostgreSQL database and its Alembic history | `references/recipes/brownfield-migration.md` |
 | Deploy an HTTP and PostgreSQL API without a broker | `references/recipes/http-sql.md` |
 | Keep a table's legacy identity: string ids or a composite key, a string tenant claim and epoch-second times | `references/recipes/legacy-identity.md` |
+| Preserve an existing FastAPI service's CORS, auth order, request body and response contract while adopting kernel transactions and telemetry | `references/recipes/brownfield-http-policy.md` |
 
 ## Rules
 

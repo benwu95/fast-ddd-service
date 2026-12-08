@@ -3,7 +3,7 @@ feature: service-template
 status: active
 last_updated: 2026-12-08
 story_count: 10
-req_count: 18
+req_count: 19
 ---
 
 # service-template
@@ -225,23 +225,25 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 ### US-10: 依 recipe 加入非預設功能 [P0]
 
-作為在服務 repo 中以 agent 開發的後端開發者，我要在需要 export、其他批次操作、archive 快照、operation history、批次 event handler、即時推播、跨 bounded context 的共用程式碼、接管既有 PostgreSQL schema 與 Alembic 歷史、獨立部署 HTTP／PostgreSQL API，或保留 legacy 資料表的字串 ID、composite key、字串 tenant claim 與 epoch-second 時間時，由 `fast-ddd` 依 recipe 加入，以便這些功能只在要求時出現，並沿用 kernel 實際提供的 API 與必要測試。
+作為在服務 repo 中以 agent 開發的後端開發者，我要在需要 export、其他批次操作、archive 快照、operation history、批次 event handler、即時推播、跨 bounded context 的共用程式碼、接管既有 PostgreSQL schema 與 Alembic 歷史、獨立部署 HTTP／PostgreSQL API、保留 legacy 資料表的字串 ID、composite key、字串 tenant claim 與 epoch-second 時間，或接管既有 FastAPI 服務的 HTTP policy 時，由 `fast-ddd` 依 recipe 加入，以便這些功能只在要求時出現，並沿用 kernel 實際提供的 API 與必要測試。
 
 **Acceptance Scenarios:**
-- WHEN 檢視 `fast-ddd`，THEN SKILL.md 的 Recipes 表列出十份 recipe，每份寫明採用時機、修改範圍、步驟與必要測試，並註明只在使用者要求時採用。
+- WHEN 檢視 `fast-ddd`，THEN SKILL.md 的 Recipes 表列出十一份 recipe，每份寫明採用時機、修改範圍、步驟與必要測試，並註明只在使用者要求時採用。
 - WHEN 檢查 recipe 引用的 kernel 名稱與關鍵字參數，THEN 都能在 kernel 解析。
 - WHEN 依 export recipe 匯出，THEN 匯出筆數有上限，超過時以 422 拒絕整個請求。
 - WHEN 框架 CI 在產生的服務套用 `app/lib` recipe，THEN 服務的 `make check` 通過；未套用 contract 變更時失敗。
 - WHEN 框架 CI 對多 schema 的 legacy fixture 套用 brownfield migration recipe，THEN 服務接手既有 version table 與資料、rollback floor 仍有效，刻意的 schema 差異使服務的 migration 測試失敗。
 - WHEN 框架 CI 在乾淨生成的服務套用 HTTP／PostgreSQL recipe，THEN 可在未設定 `RABBITMQ_URL` 時執行 migrations、啟動 Uvicorn、驗證認證 SQL 與資料庫故障，並完成資源關閉。
 - WHEN 框架 CI 在乾淨生成的服務套用 legacy identity recipe，THEN 服務 `make check` 通過；PK 欄位順序對調、時間改存毫秒或移除 tenant 條件時，各自指名的服務測試失敗。
+- WHEN 框架 CI 執行既有 FastAPI 服務的 HTTP policy recipe，THEN 合成基準與接管 app 各自符合固定的 OpenAPI 與 HTTP 回應契約，雙方同步改動 OpenAPI 元件時也可偵測差異。
 
 #### REQ-TEMPLATE-013: skill 的非預設功能 recipe
 服務內的 `fast-ddd` 以 recipe 提供非預設功能的做法，使用者要求時才加入服務。
 - WHEN 使用者要求 export、batch-create／update／delete 或其他批次操作、archive 快照、operation history、批次 event handler、即時推播、服務內跨 bounded context 的共用程式碼，或接管既有 PostgreSQL schema 與 Alembic 歷史，THEN skill 經 SKILL.md 的 Recipes 表找到對應 recipe，依其採用時機、修改檔案、步驟與必要測試加入，完成條件為 `make check` 通過；未要求時不產生這些功能。
 - WHEN 使用者要求 HTTP／PostgreSQL API 獨立部署，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-017 的組裝 recipe。
 - WHEN 使用者要求保留資料表既有的字串 ID 或 composite key、字串 tenant claim 與 epoch-second 時間，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-018 的對應 recipe。
-- WHEN 檢查 recipe，THEN Recipes 表所列的十份 recipe 都有採用時機、修改範圍、步驟與必要測試，引用的路徑、測試名稱、kernel 名稱與關鍵字參數都存在。
+- WHEN 使用者要求接管既有 FastAPI 服務並保留原有 HTTP policy，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-019 的對應 recipe。
+- WHEN 檢查 recipe，THEN Recipes 表所列的十一份 recipe 都有採用時機、修改範圍、步驟與必要測試，引用的路徑、測試名稱、kernel 名稱與關鍵字參數都存在。
 - WHEN 依 export recipe 匯出，THEN 匯出筆數有上限，超過時整個請求以 422 拒絕且不截斷，試算表中的字串一律寫成文字而非公式。
 
 ---
@@ -287,6 +289,17 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 ---
 
+
+#### REQ-TEMPLATE-019: 接管既有 HTTP policy 的 ASGI recipe
+服務內 `fast-ddd` 提供 opt-in recipe，示範以自有 FastAPI HTTP policy 組裝 kernel context、交易與遙測。
+- WHEN 同一組 ASGI 請求發往基準與接管 app，THEN PUT preflight、multipart 傳遞、無 body、required JSON、頂層 null、空／不合法 JSON、無效或過期 token、未知 route 與 duplicate Vary 均比對 status、完整 body 與選定的穩定 headers。
+- WHEN 驗證指定 path／method，THEN 兩個 app 各自比對固定的 operation ID、operation 與可達本地 OpenAPI components，並獨立檢查 wire output；schema 與 renderer 漂移各由對應檢查判定，兩個 app 同步改動元件也會被偵測。
+- WHEN 成功與拒絕請求帶合成 Authorization、Cookie 與 JWT，THEN 序列化 audit log 保留 trace ID、當次匹配的 route 樣板或 null，以及 HTTP status，且省略憑證。
+- WHEN 同類 DBAPIError 在 operation 或 commit 邊界發生，THEN fixture 分別驗證 adapter 翻譯的 DomainError 或原始 DBAPIError 交由服務 handlers 呈現；lifespan 測試驗證資源關閉。
+- WHEN 框架驗證 recipe，THEN 執行交付的 ASGI 案例，且現有 kernel HTTP policy、example smoke 及 template drift 檢查通過。
+
+---
+
 ## Edge Cases
 
 - 無效 kernel path／tag、缺少必要設定或 Docker／品質工具時明確失敗，不回退來源、不 skip 必要驗收。
@@ -322,6 +335,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-08 | add-brownfield-http-policy-recipe | ADDED REQ-TEMPLATE-019; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-019, REQ-TEMPLATE-013 |
 | 2026-12-08 | add-legacy-identity-recipe | ADDED REQ-TEMPLATE-018; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-018, REQ-TEMPLATE-013 |
 | 2026-12-07 | add-http-sql-recipe | ADDED REQ-TEMPLATE-017; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-017, REQ-TEMPLATE-013 |
 | 2026-12-06 | exclude-prospec-from-checks | MODIFIED REQ-TEMPLATE-016 | REQ-TEMPLATE-016 |

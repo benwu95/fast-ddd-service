@@ -39,6 +39,7 @@ REFERENCE_SOURCES = (
     "tests/core/test_invoice.py",
     "tests/port",
     "tests/support.py",
+    "tests/template/brownfield_http_policy",
     "tests/test_error_catalog.py",
 )
 

@@ -35,9 +35,19 @@ RECIPES = (
     "brownfield-migration",
     "http-sql",
     "legacy-identity",
+    "brownfield-http-policy",
 )
 RECIPE_SECTIONS = ("When to use", "Files to change", "Steps", "Required tests")
 RECIPE_KERNEL_APIS = {
+    "brownfield-http-policy": (
+        "build_telemetry",
+        "execute",
+        "principal_scope",
+        "session_provider_scope",
+        "trace_scope",
+        "unit_of_work_context",
+        "verify",
+    ),
     "legacy-identity": ("execute", "register_constraint_error", "current_principal"),
     "batch-event-handler": ("subscribe_batch", "apply_event_batch"),
     "realtime-push": (

@@ -1,12 +1,15 @@
 import json
 import sys
 import tomllib
+from hashlib import sha256
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
+import yaml
 from copier import run_copy
 
-from tests.template.support import PYTHON_VERSION, ROOT, run
+from tests.template.support import PYTHON_VERSION, ROOT, git, run, serve_git
 
 
 @pytest.mark.parametrize("source", ["git", "path", "workspace"])
@@ -73,6 +76,77 @@ print(json.dumps({"fields": list(Settings.model_fields), "port": settings.worker
     assert settings["port"] == 8081
     assert not (tmp_path / "app/core/billing").exists()
     assert not (tmp_path / "app/adapter/notification").exists()
+
+
+def test_git_pin_locks_and_installs_the_requested_commit(
+    template_repository: Path, tmp_path: Path
+) -> None:
+    source = tmp_path / "source"
+    git(tmp_path, "clone", str(template_repository), str(source))
+    release = git(source, "rev-parse", "v0.1.0^{commit}")
+    module = source / "kernel/src/fast_ddd/__init__.py"
+    module.write_text(module.read_text() + '\nPIN_FIXTURE = "pinned commit"\n')
+    git(source, "add", str(module))
+    git(source, "commit", "-m", "change kernel content without changing its version")
+    revision = git(source, "rev-parse", "HEAD")
+    assert release != revision
+    assert (
+        git(source, "diff", "--name-only", release, revision) == "kernel/src/fast_ddd/__init__.py"
+    )
+
+    tagged = tmp_path / "tagged"
+    pinned = tmp_path / "pinned"
+    with serve_git(source, tmp_path / "http") as url:
+        for service, data, ref_field, ref_value, expected_commit in (
+            (tagged, {}, "tag", "v0.1.0", release),
+            (pinned, {"kernel_git_rev": revision}, "rev", revision, revision),
+        ):
+            run_copy(
+                str(source),
+                service,
+                defaults=True,
+                vcs_ref=release,
+                quiet=True,
+                data={"kernel_git_url": url, **data},
+            )
+            answers = yaml.safe_load((service / ".copier-answers.yml").read_text())
+            assert git(source, "rev-parse", f"{answers['_commit']}^{{commit}}") == release
+            project = tomllib.loads((service / "pyproject.toml").read_text())
+            assert project["tool"]["uv"]["sources"]["fast-ddd-kernel"] == {
+                "git": url,
+                "subdirectory": "kernel",
+                ref_field: ref_value,
+            }
+            run(service, "uv", "lock", "--python", PYTHON_VERSION)
+            lock = tomllib.loads((service / "uv.lock").read_text())
+            (kernel,) = (
+                package for package in lock["package"] if package["name"] == "fast-ddd-kernel"
+            )
+            assert kernel["version"] == "0.1.0"
+            locked_url: object = kernel["source"]["git"]
+            assert isinstance(locked_url, str)
+            assert urlsplit(locked_url).fragment == expected_commit
+            run(service, "make", "kernel-version")
+        assert not (pinned / ".venv").exists()
+        lock_path = pinned / "uv.lock"
+        lock_hash = sha256(lock_path.read_bytes()).hexdigest()
+        run(pinned, "uv", "sync", "--frozen", "--python", PYTHON_VERSION, timeout=240)
+        assert sha256(lock_path.read_bytes()).hexdigest() == lock_hash
+        installed = run(
+            pinned,
+            str(pinned / ".venv/bin/python"),
+            "-I",
+            "-c",
+            "from fast_ddd import PIN_FIXTURE; print(PIN_FIXTURE)",
+        )
+        assert installed.stdout.strip() == "pinned commit"
+
+    (pinned / "uv.lock").write_bytes((tagged / "uv.lock").read_bytes())
+    result = run(pinned, "make", "kernel-version", check=False)
+    assert result.returncode != 0
+    assert result.stderr.startswith("fast-ddd kernel version check failed")
+    assert f"expects commit `{revision}`" in result.stderr
+    assert f"resolved `{release}`" in result.stderr
 
 
 def test_standalone_installation_has_own_lock_venv_and_kernel(generated_service: Path) -> None:

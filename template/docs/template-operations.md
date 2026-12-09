@@ -21,7 +21,7 @@ agy plugin install https://github.com/benwu95/fast-ddd-service
 
 ## 建立服務與環境
 
-使用 Copier 9.19.1、uv 與 Python 3.13.12。Git 模式要求 `v<kernel_version>` tag 已存在；驗收使用的隔離 tag 不代表遠端已發布。kernel 版本跟著 template revision：`TEMPLATE_REF` 對應的 `copier.yml` 決定 `kernel_version`，產物的 Git 相依 tag 與服務內 skill 都使用它，`.copier-answers.yml` 不記錄它。不使用 `_commit` 推導 kernel 版本。
+使用 Copier 9.19.1、uv 與 Python 3.13.12。預設 Git 來源需要遠端已存在的 `v<kernel_version>` release tag。`TEMPLATE_REF` 對應的 `copier.yml` 決定 `kernel_version`，Git 相依的預設 tag 與服務內 skill 都使用該版本。`.copier-answers.yml` 的 `_commit` 是 template 的 Git describe 值，kernel 版本以 `kernel_version` 為準。
 
 ```sh
 TEMPLATE_REF=main
@@ -33,6 +33,46 @@ cd orders-service
 uv lock --python 3.13.12
 uv sync --frozen --python 3.13.12
 ```
+
+### 以指定的 Git commit 重建
+
+在建立服務前選定 template 與 kernel 的 ref。下例從同一 Git 來源取得兩者，可分別指定不同的 branch、tag 或 commit。以 `rev-parse` 解出完整 commit SHA，再將 template SHA 傳給 `--vcs-ref`，將 kernel SHA 傳給 `kernel_git_rev`。選定的 kernel 套件版本仍須與服務內 skill 相符。若 kernel 在另一個 Git repo，從該 repo 解出 SHA，並傳入 `-d "kernel_git_url=$KERNEL_SOURCE"`。
+
+```sh
+TEMPLATE_SOURCE=https://github.com/benwu95/fast-ddd-service
+TEMPLATE_REF=origin/main
+KERNEL_REF=origin/main
+git clone "$TEMPLATE_SOURCE" fast-ddd-template
+TEMPLATE_SHA=$(git -C fast-ddd-template rev-parse --verify "${TEMPLATE_REF}^{commit}")
+KERNEL_SHA=$(git -C fast-ddd-template rev-parse --verify "${KERNEL_REF}^{commit}")
+uvx --python 3.13.12 --from copier==9.19.1 copier copy \
+  --vcs-ref "$TEMPLATE_SHA" --defaults \
+  -d service_name=orders-service -d "kernel_git_rev=$KERNEL_SHA" \
+  "$TEMPLATE_SOURCE" orders-service
+cd orders-service
+uv lock --python 3.13.12
+uv sync --frozen --python 3.13.12
+make kernel-version
+
+uv run --no-project --python 3.13.12 python - "$TEMPLATE_SHA" <<'PY'
+import sys
+import tomllib
+from hashlib import sha256
+from pathlib import Path
+from urllib.parse import urlsplit
+
+lock_bytes = Path("uv.lock").read_bytes()
+lock = tomllib.loads(lock_bytes.decode("utf-8"))
+kernel, = (package for package in lock["package"] if package["name"] == "fast-ddd-kernel")
+print("template SHA:", sys.argv[1])
+print("resolved kernel SHA:", urlsplit(kernel["source"]["git"]).fragment)
+print("lock SHA-256:", sha256(lock_bytes).hexdigest())
+PY
+```
+
+保存兩個 Git 來源與輸出的三個值，將 `uv.lock` 納入服務的版本控制。重建時使用記錄的 template SHA 與 kernel SHA 重新生成，取回原本的 `uv.lock` 並核對 SHA-256，再執行 `uv sync --frozen` 和 `make kernel-version`。如有服務自己的相依修改，從同一份服務紀錄取回對應的 `pyproject.toml`。新的 `uv lock` 可能解析到不同的間接相依。
+
+### 本機開發
 
 本機開發可改用 path。假設框架與新服務放在同一父目錄，從父目錄執行：
 
@@ -119,7 +159,9 @@ template 退役的追蹤檔，update 會從服務刪除，即使服務修改過�
 
 `.claude/skills` 由 template 產生為 symlink。若服務已有同名的實體目錄，update 會失敗；更新前先把其中的 skill 移到 `.agents/skills/`，刪除該目錄並提交，再執行 update。
 
-template 更新不等於 kernel 已升級。update 到新的 template revision 後，服務內 skill 對應該 revision 的 kernel 版本；lock 中的 `fast-ddd-kernel` 版本不同時，`make check` 的第一步 `make kernel-version` 失敗，`fast-ddd` skill 也會停止。保留自己的相依，依序完成 template 與 kernel 的更新：先以上述 `update` 取得新的 template revision；手動修改 `pyproject.toml` 的 kernel Git tag（`v<新版本>`）或 path；執行 `uv lock --upgrade-package fast-ddd-kernel` 與 `uv sync --frozen`；以 `make kernel-version` 確認一致；最後執行完整 `make check` 並檢視 lock diff。只升級 kernel 而沒有更新 template 時，`make kernel-version` 同樣失敗，以 `update` 取得版本對應的 template revision。
+Copier 更新保留服務自有的 `pyproject.toml` 與 lock。先以上述 `update` 取得對應 template revision，再在 `pyproject.toml` 的 `[tool.uv.sources]` 更新 kernel 的 release tag（`v<新版本>`）、path 或 Git rev。對已生成的服務採用 commit pin 時，以 `rev = "<完整 kernel SHA>"` 取代原本的 `tag` 欄位，保留同一個 Git 來源、`subdirectory = "kernel"` 與服務自行加入的其他相依。升級既有 pin 時更新 `rev` 即可。若刻意刪除 `pyproject.toml` 並重新生成，需要 pin 時重新提供 `kernel_git_rev`。
+
+執行 `uv lock --upgrade-package fast-ddd-kernel` 與 `uv sync --frozen`，再執行 `make kernel-version` 與完整 `make check`，並檢視 lock diff。版本閘門會比對 lock 中的套件版本與 skill 對應版本。當單一 Git 來源設定完整 rev 時，也會核對 lock 實際解析的 commit，在 commit 缺少或不符時回報差異。
 
 更新失敗時先檢視 `git diff "$CHECKPOINT"`。要恢復該 checkpoint 的追蹤檔，可執行 `git restore --source "$CHECKPOINT" --staged --worktree -- .`；再用 `git status --short` 檢視未追蹤檔，只移除本次生成且確定不要的項目。Git 復原不會復原資料庫；Copier 本身不會執行 migrations。
 

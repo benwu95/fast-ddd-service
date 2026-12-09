@@ -29,6 +29,16 @@ kernel_git_url:
     {% if not (kernel_git_url | regex_search('^https?://[^\\s"\\x00-\\x1f]+$')) %}
     kernel_git_url must be an HTTP(S) Git repository URL
     {% endif %}
+kernel_git_rev:
+  type: str
+  default: ''
+  when: false
+  validator: >-
+    {% if kernel_git_rev and kernel_source != 'git' %}
+    kernel_git_rev requires kernel_source=git
+    {% elif kernel_git_rev and not (kernel_git_rev | regex_search('^[0-9a-fA-F]{40}\\Z')) %}
+    kernel_git_rev must be a full 40-digit hexadecimal Git commit SHA
+    {% endif %}
 kernel_version:
   type: str
   default: 0.1.0

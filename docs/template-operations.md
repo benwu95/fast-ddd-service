@@ -4,6 +4,8 @@
 
 既有服務需要分開建置 API／worker，或驗證外部工具、字型與 lock 來源時，使用 [brownfield worker build recipe](brownfield-worker-builds/README.md)。
 
+分階段接管既有 FastAPI 服務時，使用 [factory profiles 範例](brownfield-factory-profiles/README.md) 固定路由契約，並驗證選用 resource 與設定的相容性。
+
 框架 repo 保留 kernel／example workspace；每個下游 microservice 使用獨立 repo。修改共通起始實作時，編輯 `template/`，再以 generator 同步 `example/`，不手工維護兩份副本。
 
 ```sh

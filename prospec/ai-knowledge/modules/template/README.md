@@ -15,7 +15,7 @@
 | `scripts/template-ownership.json` | 框架歷史受管路徑，保留退役偵測 |
 | `scripts/check_versions.py` | plugin manifest、SKILL.md、template、kernel 五個版本來源一致性 |
 | `example/tests/template/` | 分發、更新、程序與容器驗收 |
-| `docs/template-operations.md` | 框架維護與服務操作入口，連結既有服務的 [API／worker 建置 recipe](../../../../docs/brownfield-worker-builds/README.md) |
+| `docs/template-operations.md` | 框架維護入口，連結 [API／worker 建置](../../../../docs/brownfield-worker-builds/README.md) 與 [分階段接管 factory profiles](../../../../docs/brownfield-factory-profiles/README.md) |
 
 ## Public API
 
@@ -40,6 +40,7 @@
 4. 改 drift → checker／snapshot owner → committed 差異、退役路徑與 dirty refusal 分別驗證；新增／退役骨架先更新 ownership 清單。
 5. 改驗收環境 → `support.PYTHON_VERSION` 與共享 fixtures → Git／path／容器回歸。
 6. 改既有服務的容器 recipe → 固定 lock 與附件 → 重跑 `check-lock.sh` 和兩平台 `smoke.sh` → 更新實測矩陣。
+7. 改 factory profiles 範例 → 固定路由清冊與建構契約 → 在隔離 Copier 服務執行範例 pytest 及 strict `make typecheck`。
 
 ## Pitfalls
 

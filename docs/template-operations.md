@@ -2,6 +2,8 @@
 
 服務建立、客製化、更新、migration 與三角色操作見 [canonical 服務操作指引](../template/docs/template-operations.md)。該文件由 Copier 一併產生到服務的 `docs/template-operations.md`。
 
+既有服務需要分開建置 API／worker，或驗證外部工具、字型與 lock 來源時，使用 [brownfield worker build recipe](brownfield-worker-builds/README.md)。
+
 框架 repo 保留 kernel／example workspace；每個下游 microservice 使用獨立 repo。修改共通起始實作時，編輯 `template/`，再以 generator 同步 `example/`，不手工維護兩份副本。
 
 ```sh

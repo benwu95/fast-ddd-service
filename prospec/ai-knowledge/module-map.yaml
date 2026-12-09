@@ -22,8 +22,8 @@ modules:
         - template
         - plugin
       used_by: []
-    last_verified: 2026-12-08T09:50:51.818Z
-    source_digest: source-v1:22a86cc8d77467bb9d78e5e62f2fbc1cea9900ad57f0298dd5251d3f17b19ffd
+    last_verified: 2026-12-09T06:32:45.621Z
+    source_digest: source-v1:bbbeb1b143e74e8172e70455e7b7d2f9dbf7e534512f5275c9fd1cf19aa93514
   - name: kernel
     description: 可安裝的 DDD 共用套件，提供 core、adapter、port 與 devtools
     paths:
@@ -66,6 +66,7 @@ modules:
       - .github/workflows/check.yml
       - docs/template-operations.md
       - docs/brownfield-worker-builds/**
+      - docs/brownfield-factory-profiles/**
     keywords:
       - Copier
       - copy
@@ -84,8 +85,8 @@ modules:
       used_by:
         - example
         - plugin
-    last_verified: 2026-12-09T03:44:16.985Z
-    source_digest: source-v1:28f9ee35a9b4e53fae2fa8fdad7ea60bc7bd69e6315ff152cdc38f7fbe11653c
+    last_verified: 2026-12-09T06:32:45.621Z
+    source_digest: source-v1:a8ac939c65669d8b79c96c49fffe6efcdfdbd9f259891092b9f89700651d0a46
   - name: plugin
     description: 以 Claude Code、Codex 與 agy 共用的 plugin 交付只能手動呼叫的 fast-ddd-init
     paths:

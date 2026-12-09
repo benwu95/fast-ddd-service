@@ -2,8 +2,8 @@
 feature: service-template
 status: active
 last_updated: 2026-12-09
-story_count: 11
-req_count: 22
+story_count: 12
+req_count: 23
 ---
 
 # service-template
@@ -336,6 +336,23 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 ---
 
+### US-12: 驗證分階段接管的 factory profiles [P0]
+
+作為接管既有 FastAPI 服務的後端開發者，我要將既有路由契約固定在具名 profile 中，並驗證選用資源與設定，以便逐步啟用功能時核對相容性。
+
+**Acceptance Scenarios:**
+- WHEN 增加功能旗標，THEN 既有 profile 的公開操作與回應契約維持原樣，單一增量 profile 和全開 profile 分別符合各自的固定清冊。
+- WHEN 擴充選用的 runtime 資源與設定，THEN 既有位置式呼叫仍有效，設定的缺省與範圍由生成服務的測試及 strict typecheck 驗證。
+
+#### REQ-TEMPLATE-023: 分階段接管的 factory 路由與建構驗收
+服務開發者可由 template 操作指引取得可執行範例及契約測試。預設生成維持原本的 runtime 與環境變數契約。
+- WHEN 對範例增加功能旗標，THEN 既有具名 profile 仍符合固定 method／path 清冊與既有路由契約，單一增量 profile 只加入預期操作，當下全開 profile 含目前全部預期操作。
+- WHEN 範例 Runtime 附加具預設值的 keyword-only resource，THEN 既有位置式建構和欄位順序保留，省略與傳入資源都有測試。
+- WHEN 範例 Settings 附加透過 `Field(default=..., ...)` 宣告的選用設定，THEN 缺省、有效與無效值涵蓋於測試，套用範例的 Copier 生成服務通過原有 strict `make typecheck`。
+- WHEN 對照操作指引採用範例，THEN 下游可用與框架 CI 相同的範例和契約測試重跑驗收。
+
+---
+
 ## Edge Cases
 
 - 無效 kernel path／tag、缺少必要設定或 Docker／品質工具時明確失敗，不回退來源、不 skip 必要驗收。
@@ -371,6 +388,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-09 | brownfield-factory-profiles | ADDED REQ-TEMPLATE-023 | REQ-TEMPLATE-023 |
 | 2026-12-09 | brownfield-worker-builds | ADDED REQ-TEMPLATE-020; ADDED REQ-TEMPLATE-021; ADDED REQ-TEMPLATE-022 | REQ-TEMPLATE-020, REQ-TEMPLATE-021, REQ-TEMPLATE-022 |
 | 2026-12-08 | pin-kernel-git-revisions | MODIFIED REQ-TEMPLATE-001; MODIFIED REQ-TEMPLATE-004; MODIFIED REQ-TEMPLATE-009 | REQ-TEMPLATE-001, REQ-TEMPLATE-004, REQ-TEMPLATE-009 |
 | 2026-12-08 | add-brownfield-http-policy-recipe | ADDED REQ-TEMPLATE-019; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-019, REQ-TEMPLATE-013 |

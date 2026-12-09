@@ -110,6 +110,7 @@ _No dependencies detected_
 .github/
   workflows/
 docs/
+  brownfield-factory-profiles/
   brownfield-worker-builds/
 example/
   .agents/
@@ -288,7 +289,7 @@ template/
 
 - `.agents/` — 66 files: `.md`
 - `.claude/` — 66 files: `.md`
-- `prospec/` — 54 files: `.md`, `.yaml`, `(no extension)`
+- `prospec/` — 55 files: `.md`, `.yaml`, `(no extension)`
 - `example/.agents/skills/fast-ddd/references/recipes/` — 11 files: `.md`
 - `template/.agents/skills/fast-ddd/references/recipes/` — 11 files: `.md`
 - `example/.agents/skills/fast-ddd/references/workflows/` — 7 files: `.md`
@@ -308,5 +309,5 @@ template/
 
 | Metric | Value |
 |--------|-------|
-| Total files | 663 |
+| Total files | 668 |
 | Directory Tree depth | 10 |

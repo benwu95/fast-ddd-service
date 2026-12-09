@@ -1,0 +1,8 @@
+*
+!pyproject.toml
+!uv.lock
+!external.sha256
+!runtime_state.py
+!api.py
+!worker.py
+!fixture.json

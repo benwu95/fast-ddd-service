@@ -65,6 +65,7 @@ modules:
       - .pre-commit-config.yaml
       - .github/workflows/check.yml
       - docs/template-operations.md
+      - docs/brownfield-worker-builds/**
     keywords:
       - Copier
       - copy
@@ -83,8 +84,8 @@ modules:
       used_by:
         - example
         - plugin
-    last_verified: 2026-12-08T09:50:51.818Z
-    source_digest: source-v1:41ef6eec3044079ea65238c3a85da7012f76e02f3f58fb4fa9b44d258bd5c37a
+    last_verified: 2026-12-09T03:44:16.985Z
+    source_digest: source-v1:28f9ee35a9b4e53fae2fa8fdad7ea60bc7bd69e6315ff152cdc38f7fbe11653c
   - name: plugin
     description: 以 Claude Code、Codex 與 agy 共用的 plugin 交付只能手動呼叫的 fast-ddd-init
     paths:

@@ -25,6 +25,9 @@ _No dependencies detected_
 - `.gitignore`
 - `.prospec.yaml`
 - `Makefile`
+- `docs/brownfield-worker-builds/.dockerignore`
+- `docs/brownfield-worker-builds/Dockerfile`
+- `docs/brownfield-worker-builds/pyproject.toml`
 - `example/.dockerignore`
 - `example/.gitignore`
 - `example/Dockerfile`
@@ -107,6 +110,7 @@ _No dependencies detected_
 .github/
   workflows/
 docs/
+  brownfield-worker-builds/
 example/
   .agents/
     skills/
@@ -284,7 +288,7 @@ template/
 
 - `.agents/` — 66 files: `.md`
 - `.claude/` — 66 files: `.md`
-- `prospec/` — 53 files: `.md`, `.yaml`, `(no extension)`
+- `prospec/` — 54 files: `.md`, `.yaml`, `(no extension)`
 - `example/.agents/skills/fast-ddd/references/recipes/` — 11 files: `.md`
 - `template/.agents/skills/fast-ddd/references/recipes/` — 11 files: `.md`
 - `example/.agents/skills/fast-ddd/references/workflows/` — 7 files: `.md`
@@ -292,7 +296,6 @@ template/
 - `example/.agents/skills/fast-ddd/references/rules/` — 5 files: `.md`
 - `template/.agents/skills/fast-ddd/references/rules/` — 5 files: `.md`
 - `.claude-plugin/` — 2 files: `.json`
-- `docs/` — 2 files: `.md`
 - `example/tests/typing_contracts/` — 2 files: `.txt`
 - `skills/` — 2 files: `.md`, `.yaml`
 - `.github/` — 1 file: `.yml`
@@ -305,5 +308,5 @@ template/
 
 | Metric | Value |
 |--------|-------|
-| Total files | 648 |
+| Total files | 663 |
 | Directory Tree depth | 10 |

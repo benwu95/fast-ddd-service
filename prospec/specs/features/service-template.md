@@ -1,9 +1,9 @@
 ---
 feature: service-template
 status: active
-last_updated: 2026-12-08
-story_count: 10
-req_count: 19
+last_updated: 2026-12-09
+story_count: 11
+req_count: 22
 ---
 
 # service-template
@@ -305,6 +305,37 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 ---
 
+### US-11: 驗證既有服務的角色建置 [P0]
+
+作為接管 Python 服務的維運開發者，我要以可重跑的範例檢查相依、建置來源與各角色的映像，以便在部署前發現解析、安裝及啟動差異。
+
+**Acceptance Scenarios:**
+- WHEN 以乾淨環境重跑 lock 驗收，THEN 能分辨相依衝突與 wheel metadata 缺失，並以完整來源確認各角色的安裝集合。
+- WHEN 執行各受驗平台的容器 smoke，THEN API 與 worker 皆通過啟停及清理檢查，worker 同時通過外部附件與 fixture 驗收。
+- WHEN 查閱操作指引，THEN 可核對相依、附件及映像的來源，並依實測矩陣重跑指定環境的 smoke。
+
+#### REQ-TEMPLATE-020: 可重跑的既有服務 lock 與相依驗收
+框架提供選用的既有服務容器 build recipe，使用同一個服務 lock 檢查與重建角色相依。
+- WHEN 執行 resolver 負向驗收，THEN 受控的舊 HTTP SDK 相依衝突與離線 wheel metadata 缺失各有可重跑的 lock 失敗證據。
+- WHEN 以完整固定來源在乾淨環境檢查 lock 並 frozen sync，THEN lock 不變，dev、API runtime 與 worker runtime 具有各自預期的安裝集合，API 不含 worker 專用套件。
+
+---
+
+#### REQ-TEMPLATE-021: 角色容器、外部附件與實際 lifecycle 驗收
+合成服務以可選 Docker targets 分開 API 與 worker runtime，沿用預設骨架的既有交付模式。
+- WHEN 驗收各受驗平台的 API 與 worker target，THEN 正式入口及 helper 可用，預設命令以非 root 執行並通過 health、正常停止和暫存資源清理。
+- WHEN 驗收 worker 的小型 fixture，THEN 核對外部命令輸出與安裝的 binary、實際載入字型，並確認暫存目錄已清理。
+- WHEN 更改任一受驗外部附件的一個位元組，THEN worker build 在安裝該附件前以 checksum mismatch 拒絕。
+
+---
+
+#### REQ-TEMPLATE-022: 可核對的來源與實測矩陣
+維運開發者可由操作指引重跑最小 smoke，並核對該次 build 的來源與對照環境。
+- WHEN 查閱 recipe，THEN 可找到 Python、uv、SDK／平台矩陣、實際 Git commits、lock hash、各 target 入口與實際基底及產物映像 digest，也可取得附件版本和各架構 digest 及實際字型解析資訊。
+- WHEN 準備跨 SDK 的合約對照或同 SDK 的效能對照，THEN 指引各自列出要固定、紀錄與比對的輸入。
+
+---
+
 ## Edge Cases
 
 - 無效 kernel path／tag、缺少必要設定或 Docker／品質工具時明確失敗，不回退來源、不 skip 必要驗收。
@@ -340,6 +371,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-09 | brownfield-worker-builds | ADDED REQ-TEMPLATE-020; ADDED REQ-TEMPLATE-021; ADDED REQ-TEMPLATE-022 | REQ-TEMPLATE-020, REQ-TEMPLATE-021, REQ-TEMPLATE-022 |
 | 2026-12-08 | pin-kernel-git-revisions | MODIFIED REQ-TEMPLATE-001; MODIFIED REQ-TEMPLATE-004; MODIFIED REQ-TEMPLATE-009 | REQ-TEMPLATE-001, REQ-TEMPLATE-004, REQ-TEMPLATE-009 |
 | 2026-12-08 | add-brownfield-http-policy-recipe | ADDED REQ-TEMPLATE-019; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-019, REQ-TEMPLATE-013 |
 | 2026-12-08 | add-legacy-identity-recipe | ADDED REQ-TEMPLATE-018; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-018, REQ-TEMPLATE-013 |

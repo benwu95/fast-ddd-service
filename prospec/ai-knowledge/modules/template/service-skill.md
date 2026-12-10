@@ -12,11 +12,12 @@
 |------|---------|
 | `template/.agents/skills/` | 服務內 skill（目前為 `fast-ddd/`）；`template/.claude/skills` 是指向整個 `../.agents/skills` 的 symlink |
 | `template/.agents/skills/fast-ddd/` | SKILL.md 索引、`references/`（workflows、rules、decisions、example 副本）與 `scripts/check_kernel_version.py` |
-| `template/.agents/skills/fast-ddd/references/recipes/` | 由 SKILL.md 的 Recipes 表索引的非預設功能 recipe，含 HTTP／PostgreSQL 獨立組裝、保留 legacy 身分的資料表與既有 FastAPI HTTP policy 組裝 |
+| `template/.agents/skills/fast-ddd/references/recipes/` | 由 SKILL.md 的 Recipes 表索引的非預設功能 recipe，含 HTTP／PostgreSQL 獨立組裝、保留 legacy 身分、既有 FastAPI HTTP policy 及既有 schema 唯讀投影 |
 | `example/tests/template/test_service_skill_contract.py` | skill 結構、引用與參考副本檢查 |
 | `example/tests/template/test_http_sql_recipe.py` | 對生成服務套用 HTTP／PostgreSQL recipe，驗證 migrations、認證、資料庫故障與資源關閉 |
 | `example/tests/template/test_legacy_identity_recipe.py` | 對生成服務套用 legacy identity recipe，執行服務 `make check`，並驗證三種刻意差異使指名的服務測試失敗 |
 | `example/tests/template/brownfield_http_policy/` | 接管 HTTP policy 的 ASGI 契約驗收，為 recipe Python 檔的 canonical 來源 |
+| `example/tests/template/brownfield_read_projection/` | 既有 schema scalar／DTO 投影、SQL／`EXPLAIN ANALYZE` 診斷與 A/A + A/B 基準套件的 canonical 來源 |
 | `example/tests/template/test_kernel_version_check.py` | 版本檢查腳本的行為與 `make` 介面 |
 
 ## Public API
@@ -34,7 +35,8 @@
 1. 改服務 skill → `template/.agents/skills/` → `make template-references`（同步副本、recopy example、ownership）→ `test_service_skill_contract.py` 的結構與引用檢查；symlink 由 `_preserve_symlinks` 保留。answers 的 `_commit` 變動不提交。
 2. 改 recipe → 只引用參考副本或該 recipe 自身 diff 定義的測試名稱，kernel 呼叫寫出所屬模組；改 `.importlinter` 時同步 `app-lib.md` 的 diff；改 `alembic.ini`、`alembic/env.py`、`ruff.toml`、`.pre-commit-config.yaml`、`models.py` 或 `tests/runtime/` 時重產 `brownfield-migration.md` 的 diff；改 `app/wiring.py`、`models.py`、`tests/conftest.py`、`tests/support.py` 或 kernel 的 auth／commands API 時重產 `legacy-identity.md` 的 diff。
 3. 改接管 HTTP policy 的範例 → `example/tests/template/brownfield_http_policy/` → `make template-references` 同步兩份副本 → 兩個 app 的 POST OpenAPI 均比對固定 JSON 基準，wire output 獨立驗收。
-4. 改版本檢查 → `check_kernel_version.py` → `test_kernel_version_check.py`（含經 `make` 執行與非 UTF-8 locale）；腳本不在服務 lint 範圍，由根目錄 `tooling` 明確傳入 ruff 與 pyright。
+4. 改 read projection 範例 → `example/tests/template/brownfield_read_projection/` → `make template-references` 同步兩份副本 → 以 `postgres:18` 驗證 SQL `NULL`／JSON `null`、快照隔離、`EXPLAIN ANALYZE` 與無探針 A/A + A/B，並在隔離生成服務以 `-c pytest.ini` 重跑。
+5. 改版本檢查 → `check_kernel_version.py` → `test_kernel_version_check.py`（含經 `make` 執行與非 UTF-8 locale）；腳本不在服務 lint 範圍，由根目錄 `tooling` 明確傳入 ruff 與 pyright。
 
 ## Pitfalls
 

@@ -1,9 +1,9 @@
 ---
 feature: service-template
 status: active
-last_updated: 2026-12-09
+last_updated: 2026-12-10
 story_count: 12
-req_count: 23
+req_count: 24
 ---
 
 # service-template
@@ -230,10 +230,10 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 ### US-10: 依 recipe 加入非預設功能 [P0]
 
-作為在服務 repo 中以 agent 開發的後端開發者，我要在需要 export、其他批次操作、archive 快照、operation history、批次 event handler、即時推播、跨 bounded context 的共用程式碼、接管既有 PostgreSQL schema 與 Alembic 歷史、獨立部署 HTTP／PostgreSQL API、保留 legacy 資料表的字串 ID、composite key、字串 tenant claim 與 epoch-second 時間，或接管既有 FastAPI 服務的 HTTP policy 時，由 `fast-ddd` 依 recipe 加入，以便這些功能只在要求時出現，並沿用 kernel 實際提供的 API 與必要測試。
+作為在服務 repo 中以 agent 開發的後端開發者，我要在需要 export、其他批次操作、archive 快照、operation history、批次 event handler、即時推播、跨 bounded context 的共用程式碼、接管既有 PostgreSQL schema 與 Alembic 歷史、獨立部署 HTTP／PostgreSQL API、保留 legacy 資料表的字串 ID、composite key、字串 tenant claim 與 epoch-second 時間、接管既有 FastAPI 服務的 HTTP policy，或以 service-owned read projection 接管既有 schema 查詢與效能量測時，由 `fast-ddd` 依 recipe 加入，以便這些功能只在要求時出現，並沿用 kernel 實際提供的 API 與必要測試。
 
 **Acceptance Scenarios:**
-- WHEN 檢視 `fast-ddd`，THEN SKILL.md 的 Recipes 表列出十一份 recipe，每份寫明採用時機、修改範圍、步驟與必要測試，並註明只在使用者要求時採用。
+- WHEN 檢視 `fast-ddd`，THEN SKILL.md 的 Recipes 表列出十二份 recipe，每份寫明採用時機、修改範圍、步驟與必要測試，並註明只在使用者要求時採用。
 - WHEN 檢查 recipe 引用的 kernel 名稱與關鍵字參數，THEN 都能在 kernel 解析。
 - WHEN 依 export recipe 匯出，THEN 匯出筆數有上限，超過時以 422 拒絕整個請求。
 - WHEN 框架 CI 在產生的服務套用 `app/lib` recipe，THEN 服務的 `make check` 通過；未套用 contract 變更時失敗。
@@ -241,6 +241,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 框架 CI 在乾淨生成的服務套用 HTTP／PostgreSQL recipe，THEN 可在未設定 `RABBITMQ_URL` 時執行 migrations、啟動 Uvicorn、驗證認證 SQL 與資料庫故障，並完成資源關閉。
 - WHEN 框架 CI 在乾淨生成的服務套用 legacy identity recipe，THEN 服務 `make check` 通過；PK 欄位順序對調、時間改存毫秒或移除 tenant 條件時，各自指名的服務測試失敗。
 - WHEN 框架 CI 執行既有 FastAPI 服務的 HTTP policy recipe，THEN 合成基準與接管 app 各自符合固定的 OpenAPI 與 HTTP 回應契約，雙方同步改動 OpenAPI 元件時也可偵測差異。
+- WHEN 框架 CI 執行 brownfield read projection recipe，THEN list／detail 投影與共用 ORM metadata 不變性、SQL 診斷（`loaded_as_persistent == 0`）、`EXPLAIN ANALYZE` 唯一鍵前提檢查及分離探針之 A/A + 反轉 A/B 量測於隔離生成服務通過。
 
 #### REQ-TEMPLATE-013: skill 的非預設功能 recipe
 服務內的 `fast-ddd` 以 recipe 提供非預設功能的做法，使用者要求時才加入服務。
@@ -248,7 +249,8 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 使用者要求 HTTP／PostgreSQL API 獨立部署，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-017 的組裝 recipe。
 - WHEN 使用者要求保留資料表既有的字串 ID 或 composite key、字串 tenant claim 與 epoch-second 時間，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-018 的對應 recipe。
 - WHEN 使用者要求接管既有 FastAPI 服務並保留原有 HTTP policy，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-019 的對應 recipe。
-- WHEN 檢查 recipe，THEN Recipes 表所列的十一份 recipe 都有採用時機、修改範圍、步驟與必要測試，引用的路徑、測試名稱、kernel 名稱與關鍵字參數都存在。
+- WHEN 使用者要求從既有 schema 建立保留原有授權、排序與分頁契約的 service-owned read projection，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-024 的對應 recipe。
+- WHEN 檢查 recipe，THEN Recipes 表所列的十二份 recipe 都有採用時機、修改範圍、步驟與必要測試，引用的路徑、測試名稱、kernel 名稱與關鍵字參數都存在。
 - WHEN 依 export recipe 匯出，THEN 匯出筆數有上限，超過時整個請求以 422 拒絕且不截斷，試算表中的字串一律寫成文字而非公式。
 
 ---
@@ -302,6 +304,15 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 成功與拒絕請求帶合成 Authorization、Cookie 與 JWT，THEN 序列化 audit log 保留 trace ID、當次匹配的 route 樣板或 null，以及 HTTP status，且省略憑證。
 - WHEN 同類 DBAPIError 在 operation 或 commit 邊界發生，THEN fixture 分別驗證 adapter 翻譯的 DomainError 或原始 DBAPIError 交由服務 handlers 呈現；lifespan 測試驗證資源關閉。
 - WHEN 框架驗證 recipe，THEN 執行交付的 ASGI 案例，且現有 kernel HTTP policy、example smoke 及 template drift 檢查通過。
+
+---
+
+#### REQ-TEMPLATE-024: service-owned read projection recipe 與可重跑診斷量測套件
+服務內 `fast-ddd` 提供 opt-in read projection recipe 與獨立可執行的 PostgreSQL 參考驗證套件，示範以 scalar／DTO projection 接管既有 schema 查詢並完成診斷與前後量測。
+- WHEN 在 PostgreSQL fixture 執行 list 與 detail 的最小投影（含無權限、無資料、SQL `NULL`、JSON `null`、同序值、分頁與跨 statement 更新），THEN 保留既有授權與回應契約、共用 ORM metadata 不變，明確區分 identity map 與跨 statement 快照語意，且外部 I/O 於交回資料庫連線後以明確逾時執行。
+- WHEN 執行可重跑的 SQL 診斷檢查，THEN 記錄真實 bind、statement 次數、回傳列與欄位值數及 ORM `loaded_as_persistent` 事件數，並對 count 與資料頁分別以 `EXPLAIN ANALYZE` 輸出實際列數、中繼 row、loop 與 buffer 工作量，驗證省略 JOIN 的唯一鍵前提。
+- WHEN 執行可重跑的基準量測，THEN 固定資料量、並行數、暖機與多輪交錯設定，同源同 SDK 先執行 A/A 再切換單一變因做反轉順序的 A/B 並保留控制查詢，將帶探針的 SQL 診斷與無探針的正式 timing 分開取樣，逐輪報告延遲、樣本數、錯誤率與原始門檻或回歸。
+- WHEN 檢視 recipe 的採用時機與框架驗收，THEN 列出可檢查的適用前提與不適用轉向，`REFERENCE_SOURCES` 同步後的參考套件可在框架與生成服務環境獨立執行通過。
 
 ---
 
@@ -388,6 +399,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-10 | add-brownfield-read-projection-recipe | ADDED REQ-TEMPLATE-024; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-024, REQ-TEMPLATE-013 |
 | 2026-12-09 | brownfield-factory-profiles | ADDED REQ-TEMPLATE-023 | REQ-TEMPLATE-023 |
 | 2026-12-09 | brownfield-worker-builds | ADDED REQ-TEMPLATE-020; ADDED REQ-TEMPLATE-021; ADDED REQ-TEMPLATE-022 | REQ-TEMPLATE-020, REQ-TEMPLATE-021, REQ-TEMPLATE-022 |
 | 2026-12-08 | pin-kernel-git-revisions | MODIFIED REQ-TEMPLATE-001; MODIFIED REQ-TEMPLATE-004; MODIFIED REQ-TEMPLATE-009 | REQ-TEMPLATE-001, REQ-TEMPLATE-004, REQ-TEMPLATE-009 |

@@ -1,7 +1,7 @@
 ---
 product: fast-ddd-service
 version: phase-3
-last_updated: 2026-12-09
+last_updated: 2026-12-10
 ---
 
 # fast-ddd-service — Python DDD／Event-driven 參考架構

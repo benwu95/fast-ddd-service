@@ -36,6 +36,7 @@ RECIPES = (
     "http-sql",
     "legacy-identity",
     "brownfield-http-policy",
+    "brownfield-read-projection",
 )
 RECIPE_SECTIONS = ("When to use", "Files to change", "Steps", "Required tests")
 RECIPE_KERNEL_APIS = {
@@ -47,6 +48,13 @@ RECIPE_KERNEL_APIS = {
         "trace_scope",
         "unit_of_work_context",
         "verify",
+    ),
+    "brownfield-read-projection": (
+        "current_session_provider",
+        "ensure_permission",
+        "execute",
+        "session_provider_scope",
+        "unit_of_work_context",
     ),
     "legacy-identity": ("execute", "register_constraint_error", "current_principal"),
     "batch-event-handler": ("subscribe_batch", "apply_event_batch"),
@@ -64,6 +72,11 @@ BROWNFIELD_PREMISES = (
     ("major",),
 )
 LEGACY_IDENTITY_PREMISES = (("claim", "JWT"), ("path", "pattern"), ("epoch", "unit"))
+BROWNFIELD_READ_PROJECTION_PREMISES = (
+    ("Read-only", "snapshot_metadata", "aggregate"),
+    ("authorization", "contracts", "operation-history"),
+    ("PostgreSQL", "asyncpg", "A/A"),
+)
 # (rule file, section) pairs that still apply to a table that keeps its legacy identity
 LEGACY_IDENTITY_RULES = (
     ("layering", "Dependency rules"),
@@ -549,6 +562,24 @@ def test_legacy_identity_recipe_lists_each_premise_with_its_check() -> None:
         assert "Check:" in premise, premise
     assert "`references/recipes/brownfield-migration.md`" in when
     assert "`references/workflows/aggregate.md`" in when
+
+
+def test_brownfield_read_projection_recipe_lists_each_premise_with_its_check() -> None:
+    when = section(recipe("brownfield-read-projection"), "When to use")
+    premises = numbered_items(when)
+
+    assert len(premises) == len(BROWNFIELD_READ_PROJECTION_PREMISES), premises
+    for premise, words in zip(premises, BROWNFIELD_READ_PROJECTION_PREMISES, strict=True):
+        assert all(word in premise for word in words), (words, premise)
+        assert "Check:" in premise, premise
+    for ref in (
+        "`references/workflows/aggregate.md`",
+        "`references/recipes/legacy-identity.md`",
+        "`references/recipes/brownfield-migration.md`",
+        "`references/recipes/brownfield-http-policy.md`",
+        "`references/recipes/operation-history.md`",
+    ):
+        assert ref in when, ref
 
 
 def test_legacy_identity_whitelist_names_existing_rule_sections() -> None:

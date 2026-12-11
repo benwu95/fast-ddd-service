@@ -2,8 +2,8 @@
 
 ## When to use
 
-Use this recipe when an existing FastAPI service must keep its HTTP contract while adopting
-kernel transactions and telemetry. Freeze the deployed app and the client SDK or HTTP client
+Use this recipe when an existing FastAPI service adopts kernel transactions and telemetry.
+Freeze the deployed app and the client SDK or HTTP client
 versions before comparing them with the candidate. Record the runtime version and dependency
 lock for each app. The reference test uses synthetic endpoints with the same workspace lock for
 both apps. Run the equivalent cases against the deployed version's own lock when assessing an
@@ -29,6 +29,13 @@ service-owned tenant claims and identifiers, see `references/recipes/legacy-iden
   runs without a broker or database.
 
 ## Steps
+
+0. **Confirm and record the error contract.** Read the service repo's existing decision before
+   proposing changes. If the affected routes have no recorded decision, ask the service owner
+   whether to preserve their deployed error contract or adopt RFC 9457 for an agreed set of
+   routes and middleware. Record the approved choice, scope, and baseline in the service repo.
+   Follow that decision on subsequent changes. Revisit it only when the owner requests a change
+   or the proposed work adds routes outside the approved scope.
 
 1. **Capture the contract.** Pin status, full response bytes and stable headers for a fixed set
    of requests. Preserve the order and multiplicity of repeated values when comparing headers.
@@ -71,6 +78,16 @@ service-owned tenant claims and identifiers, see `references/recipes/legacy-iden
    trace ID. Omit raw request URLs, headers, bodies, exception values and claims from audit log
    fields. Configure telemetry header capture separately. The sample passes explicit patterns
    matching no header names to prevent default capture from environment settings.
+6. **Apply only the approved representation changes.** For routes that retain the legacy contract,
+   keep the renderer, wire assertions, and fixed OpenAPI snapshots established in step 1.
+   For routes approved to adopt RFC 9457, adapt the service-owned handlers and any approved
+   middleware responses through `problem_response(problem)` from `fast_ddd_port.problems`.
+   Use a kernel revision that includes `fast_ddd_port.problems.http_status_problem(status)` for
+   generic HTTP errors. Follow the paired release or Git pin instructions in
+   `docs/template-operations.md`. Preserve the service's routing,
+   authentication order, CORS decisions and protocol headers. Test the selected media type,
+   matching body and HTTP status, OpenAPI, clients, and probes for each approved entry point.
+   Use the upgrade matrix in `docs/template-operations.md` to plan the client rollout.
 
 ## Required tests
 

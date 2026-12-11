@@ -49,7 +49,8 @@ One router per aggregate, `APIRouter(prefix="/<aggregates>")`, registered in `wi
 - Checks run in this order: 415 (middleware, before authentication), 401 (middleware), 404 or 405 (routing), 400 (malformed JSON), 403 (`require()`), 428 or 400 (`If-Match`), 422 (schema), 404 (load), 412 (version), 409 or 422 (domain method). A 404 therefore wins over 412.
 - DELETE of a missing resource is 404. A repeated create with a client-supplied id is 409 `already_exists`.
 - Batch: 207 even when every item fails. Item status is 201 for batch-create (pass `success_status=201` to `batch_response()`), 204 for batch-delete (`success_status=204`) and 200 otherwise, or the item's error (500 `server.internal_error` for an unexpected failure such as a failed event handler). Only errors that concern the whole request return a 4xx: 415, malformed JSON (400), validation including duplicate ids and over the item limit (422), an item `etag` that is not a single strong ETag (400) or is empty (428), 401, 403, and a lock conflict while processing the whole batch (409). An event chain past the kernel's limits (`EventChainLimitExceededError`) while processing the whole batch fails the whole request with 500 `server.internal_error`; in the item-by-item fallback it is that item's 500.
-- 413 and 429 come from the reverse proxy or gateway, not the service.
+- Configure request size limits and rate limiting at the reverse proxy or gateway. An application-raised HTTP 413 or 429 preserves its status and protocol headers, including a supplied `Retry-After`.
+- The standard HTTP entry points use `application/problem+json` for errors. See `docs/template-operations.md` for role probes, mounted ASGI behavior and client upgrades. When adopting an existing service, follow the recorded HTTP error contract from `references/recipes/brownfield-http-policy.md`.
 
 ## Error codes
 

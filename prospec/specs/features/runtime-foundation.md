@@ -1,7 +1,7 @@
 ---
 feature: runtime-foundation
 status: active
-last_updated: 2026-11-06
+last_updated: 2026-12-11
 story_count: 1
 req_count: 4
 ---
@@ -41,12 +41,11 @@ req_count: 4
 ---
 
 #### REQ-EXAMPLE-001: 角色組裝、health 與安全終止
-
-參考服務的 API、consumer、worker 各有明確入口與角色所需健康訊號，資源與進行中工作依生命週期清理。
-
+參考服務的 API、consumer、worker 各有明確入口與角色所需健康訊號，資源與進行中工作依生命週期清理。Copier 生成服務沿用相同的角色入口契約。
 - WHEN 建立服務角色，THEN 設定與必要依賴缺失時啟動失敗；API 不註冊 consumer，consumer 不隱式跑在 API process，角色資源由既有 bootstrap／wiring 組裝。
 - WHEN 執行角色 health probes，THEN API health 依設計檢查 process／DB，consumer health 檢查 broker；worker liveness 可確認 event loop 回應且 worker task 存活，readiness 再檢查 DB。probe 有 timeout，失敗回報不健康，不假稱能證明所有工作進度。
 - WHEN 正常或異常退出角色，THEN 終止時停止接收、在設定時限內 drain／交還未完成工作，關閉 broker／DB／HTTP／telemetry 等已建立資源；各角色正常與異常退出皆有 cleanup 證據。
+- WHEN API／worker probe 健康或不健康，THEN 維持 200 JSON／503 Problem；consumer probe 維持健康 GET／HEAD 204 空 body 及不健康 500，GET 的錯誤 body 採 Problem，HEAD 維持空 body。Consumer 與 worker 的未知路徑與錯誤 method 沿用 404／405，保留現有 Allow，錯誤表示遵循 REQ-KERNEL-018。API 與 worker health routes 接受 GET，HEAD 的 405 只有 headers。
 
 ---
 
@@ -97,6 +96,7 @@ kernel 與 example 提供相同品質基準，包含型別、分層、完整測�
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-11 | standardize-http-problem-details | MODIFIED REQ-EXAMPLE-001 | REQ-EXAMPLE-001 |
 | 2026-11-06 | fail-on-invalid-package-name | MODIFIED REQ-KERNEL-010 | REQ-KERNEL-010 |
 | 2026-11-06 | fail-on-missing-intermediate-init | MODIFIED REQ-KERNEL-010 | REQ-KERNEL-010 |
 | 2026-10-17 | replan-phase-one | 建立已驗收能力基準 | US-1, REQ-KERNEL-009, REQ-EXAMPLE-001, REQ-KERNEL-010, REQ-EXAMPLE-002 |

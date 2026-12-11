@@ -1,8 +1,10 @@
 import os
+import tomllib
 from collections.abc import Generator
 from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from copier import run_copy
@@ -53,21 +55,34 @@ def generated_service(
     kernel_git_url: str,
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Path:
-    service = tmp_path_factory.mktemp(f"standalone-{request.param}") / "orders"
+    mode: str = request.param
+    service = tmp_path_factory.mktemp(f"standalone-{mode}") / "orders"
+    revision = git(template_repository, "rev-parse", "HEAD") if mode == "git-pin" else None
+    data = {
+        "service_name": "orders-service",
+        "kernel_source": "git" if revision else mode,
+        "kernel_git_url": kernel_git_url,
+        "kernel_path": str(template_repository / "kernel"),
+    }
+    if revision:
+        data["kernel_git_rev"] = revision
     run_copy(
         str(template_repository),
         service,
         defaults=True,
-        vcs_ref="HEAD",
+        vcs_ref=revision or "HEAD",
         quiet=True,
-        data={
-            "service_name": "orders-service",
-            "kernel_source": request.param,
-            "kernel_git_url": kernel_git_url,
-            "kernel_path": str(template_repository / "kernel"),
-        },
+        data=data,
     )
     run(service, "uv", "lock", "--python", PYTHON_VERSION)
+    if revision:
+        packages = tomllib.loads((service / "uv.lock").read_text())["package"]
+        (kernel,) = (package for package in packages if package["name"] == "fast-ddd-kernel")
+        source: object = kernel["source"]["git"]
+        assert isinstance(source, str)
+        locked = urlsplit(source)
+        assert parse_qs(locked.query).get("rev") == [revision]
+        assert locked.fragment == revision
     run(service, "uv", "sync", "--frozen", "--python", PYTHON_VERSION, timeout=240)
     return service
 

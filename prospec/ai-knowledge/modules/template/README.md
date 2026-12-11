@@ -36,7 +36,7 @@
 
 1. 改外層預設 → `template/` → generator 同步 example → root `make check`（含生成服務首次 pre-commit）。
 2. 改初始化規則 → copier.yml → 兩版更新／刪除重建／migration tests。
-3. 改 runtime 測試 → `template/tests/runtime/`；維持舊 cases 的 `runtime_cases.json` 對照。
+3. 改角色 HTTP／runtime → `template/tests/runtime/` 與操作指引；維持 `runtime_cases.json`，以完整 Git pin 與 path 生成產物驗收。
 4. 改 drift → checker／snapshot owner → committed 差異、退役路徑與 dirty refusal 分別驗證；新增／退役骨架先更新 ownership 清單。
 5. 改驗收環境 → `support.PYTHON_VERSION` 與共享 fixtures → Git／path／容器回歸。
 6. 改既有服務的容器 recipe → 固定 lock 與附件 → 重跑 `check-lock.sh` 和兩平台 `smoke.sh` → 更新實測矩陣。

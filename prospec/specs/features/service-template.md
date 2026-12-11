@@ -314,6 +314,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 成功與拒絕請求帶合成 Authorization、Cookie 與 JWT，THEN 序列化 audit log 保留 trace ID、當次匹配的 route 樣板或 null，以及 HTTP status，且省略憑證。
 - WHEN 同類 DBAPIError 在 operation 或 commit 邊界發生，THEN fixture 分別驗證 adapter 翻譯的 DomainError 或原始 DBAPIError 交由服務 handlers 呈現；lifespan 測試驗證資源關閉。
 - WHEN 框架驗證 recipe，THEN 執行交付的 ASGI 案例，且現有 kernel HTTP policy、example smoke 及 template drift 檢查通過。
+- WHEN 接管既有 HTTP 服務，THEN 動手前確認並保存服務擁有者核准的格式與適用端點，後續變更沿用既有紀錄。保留選擇使用既有 formatter 及原 wire／OpenAPI 基準；核准採用 RFC 9457 時，依操作指引調整 client、探針與經核准範圍的驗收。
 
 ---
 
@@ -427,6 +428,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-11 | standardize-http-problem-details | MODIFIED REQ-TEMPLATE-019 | REQ-TEMPLATE-019 |
 | 2026-12-11 | add-brownfield-redis-cache-recipe | ADDED REQ-TEMPLATE-027; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-027, REQ-TEMPLATE-013 |
 | 2026-12-11 | staged-postgresql-write-functions | ADDED REQ-TEMPLATE-026; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-026, REQ-TEMPLATE-013 |
 | 2026-12-11 | add-native-postgresql-write-verification | ADDED REQ-TEMPLATE-025 | REQ-TEMPLATE-025 |

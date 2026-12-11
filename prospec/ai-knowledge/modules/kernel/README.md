@@ -27,7 +27,7 @@
 ## Modification Guide
 1. 修改 domain primitive → [Core](./core.md)；先確認純 core 的 import 邊界。
 2. 修改交易與儲存 → [Adapter](./adapter.md)；同步檢查入口交易生命週期。
-3. 修改 wire contract → [Port](./port.md)；比對 producer 與 consumer。
+3. 修改 HTTP Problem 或其他 wire contract → [Port](./port.md)；比對實際 wire 與公開 schema。
 4. 修改開發檢查 → [Devtools](./devtools.md)；執行 kernel 與 example 的 `make check`。
 5. 改即時推播 → [Realtime Push](./realtime.md)；room 命名只有 adapter 一個 owner。
 6. 改分發 → pyproject／wheel tests → Git／path 與 Linux image；四個 py.typed、正式 migrations 必須可讀，test-only branch 不進 wheel。

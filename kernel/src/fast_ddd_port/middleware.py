@@ -9,7 +9,13 @@ from fast_ddd.context import trace_scope, unit_of_work_context
 from fast_ddd_adapter.observability import resolve_trace_id
 from fast_ddd_adapter.session import SessionProvider, session_provider_scope
 from fast_ddd_port.auth import JwtVerifier, principal_scope
-from fast_ddd_port.problems import HttpProblem, kernel_problem, problem_response
+from fast_ddd_port.problem_asgi import ProblemResponseSender
+from fast_ddd_port.problems import (
+    HttpProblem,
+    http_problem_response,
+    kernel_problem,
+    problem_response,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -61,28 +67,24 @@ class UnitOfWorkMiddleware:
             await self.app(scope, receive, send)
             return
         trace_id = resolve_trace_id()
-        started = False
+        sender = ProblemResponseSender(scope, send)
 
         async def send_with_trace(message: Message) -> None:
-            nonlocal started
             if message["type"] == "http.response.start":
-                started = True
                 MutableHeaders(scope=message)[TRACE_HEADER] = trace_id
-            await send(message)
+            await sender(message)
 
         with trace_scope(trace_id):
             try:
                 await self._handle(scope, receive, send_with_trace, trace_id)
-            except HttpProblem as problem:
-                response = problem_response(
-                    kernel_problem(problem.code, problem.detail), problem.headers
-                )
-                await response(scope, receive, send_with_trace)
-            except Exception:
-                logger.exception("unhandled error")
-                if started:
-                    raise
-                response = problem_response(kernel_problem("server.internal_error"))
+            except Exception as error:
+                if isinstance(error, HttpProblem) and not sender.started:
+                    response = http_problem_response(error)
+                else:
+                    logger.exception("unhandled error")
+                    if sender.started:
+                        raise
+                    response = problem_response(kernel_problem("server.internal_error"))
                 await response(scope, receive, send_with_trace)
 
     async def _handle(self, scope: Scope, receive: Receive, send: Send, trace_id: str) -> None:

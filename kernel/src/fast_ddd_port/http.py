@@ -4,12 +4,13 @@ from uuid import UUID
 
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.routing import APIRoute
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from pydantic import Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from starlette.datastructures import Headers
 
 from fast_ddd.aggregate import AggregateRoot
 from fast_ddd.batch import BatchItem
@@ -121,6 +122,14 @@ def health_router(
     return router
 
 
+class _ProblemCORSMiddleware(CORSMiddleware):
+    def preflight_response(self, request_headers: Headers) -> Response:
+        response = super().preflight_response(request_headers)
+        if response.status_code == 400:
+            return problem_response(kernel_problem("request.cors_rejected"), response.raw_headers)
+        return response
+
+
 def install_kernel(
     app: FastAPI,
     *,
@@ -133,7 +142,7 @@ def install_kernel(
 
     Middleware order, outermost first: OpenTelemetry, CORS, unit of work.
     """
-    install_problem_handlers(app)
+    install_problem_handlers(app, handle_unexpected=True)
     app.add_middleware(
         UnitOfWorkMiddleware,
         verifier=verifier,
@@ -141,7 +150,7 @@ def install_kernel(
         public_paths=settings.public_paths,
     )
     app.add_middleware(
-        CORSMiddleware,
+        _ProblemCORSMiddleware,
         allow_origins=settings.cors_allow_origins,
         allow_methods=["GET", "POST", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type", "If-Match"],

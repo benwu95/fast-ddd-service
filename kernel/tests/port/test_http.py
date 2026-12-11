@@ -1,16 +1,27 @@
 import asyncio
+from base64 import b64encode
 from collections.abc import AsyncGenerator
-from typing import Any
+from functools import partial
+from hashlib import sha256
+from typing import Any, cast
+from unittest.mock import Mock
 from uuid import UUID, uuid4
 
 import httpx2
 import pytest
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import PlainTextResponse
 from opentelemetry.trace import SpanKind
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from fast_ddd_adapter.orm import DomainEventModel
-from fast_ddd_port.problems import kernel_problem, problem_json, problem_response
+from fast_ddd_port.http import install_kernel
+from fast_ddd_port.middleware import UnitOfWorkMiddleware
+from fast_ddd_port.problem_asgi import serve_problem_http
+from fast_ddd_port.problems import HttpProblem, kernel_problem, problem_json, problem_response
+from fast_ddd_port.settings import KernelSettings
 from fast_ddd_port.testing import TokenFactory
 from tests.port.app_under_test import FRONTEND, JWT_SETTINGS, build_app
 from tests.telemetry import Telemetry
@@ -256,6 +267,168 @@ async def test_openapi_marks_if_match_required_and_uses_readable_operation_ids(
     assert void["operationId"] == "voidOrder"
     if_match = next(p for p in void["parameters"] if p["name"] == "If-Match")
     assert if_match["required"] is True
+
+
+@pytest.fixture
+def problem_app(tokens: TokenFactory) -> FastAPI:
+    app = FastAPI()
+    install_kernel(
+        app,
+        settings=KernelSettings(
+            service_name="kernel-tests",
+            database_url="unused",
+            jwt=JWT_SETTINGS,
+            cors_allow_origins=[FRONTEND],
+        ),
+        verifier=tokens.verifier(),
+        engine=cast(AsyncEngine, Mock(spec=AsyncEngine)),
+        session_factory=async_sessionmaker[AsyncSession](),
+    )
+    return app
+
+
+async def test_explicit_http_errors_match_openapi_and_keep_protocol_headers(
+    problem_app: FastAPI, tokens: TokenFactory, organization_id: UUID
+) -> None:
+    @problem_app.get("/limited", responses={429: {"description": "Rate limit reached"}})
+    async def limited() -> None:
+        raise HTTPException(429, "internal detail", headers={"Retry-After": "5"})
+
+    @problem_app.get(
+        "/direct", responses={418: {"description": "Direct error", "content": {"text/plain": {}}}}
+    )
+    async def direct() -> PlainTextResponse:
+        response = PlainTextResponse("private body", status_code=418)
+        response.headers.append("Set-Cookie", "a=1")
+        response.headers.append("Set-Cookie", "b=2")
+        response.headers["Content-Encoding"] = "gzip"
+        old_digest = b64encode(sha256(response.body).digest()).decode("ascii")
+        response.headers["Content-Digest"] = f"sha-256=:{old_digest}:"
+        response.headers["Repr-Digest"] = f"sha-256=:{old_digest}:"
+        response.headers["Digest"] = f"sha-256={old_digest}"
+        response.headers["Content-MD5"] = "old-representation"
+        return response
+
+    headers = {**auth(tokens, organization_id), "Origin": FRONTEND}
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=problem_app), base_url="http://test"
+    ) as client:
+        rate = await client.get("/limited", headers=headers)
+        direct_error = await client.get("/direct", headers=headers)
+        schema = (await client.get("/openapi.json")).json()
+
+    for path, response, status, code, title in (
+        ("/limited", rate, 429, "rate_limit.exceeded", "Too many requests"),
+        ("/direct", direct_error, 418, "http.status_418", "I'm a Teapot"),
+    ):
+        assert response.status_code == status
+        assert response.headers["Content-Type"] == "application/problem+json"
+        assert response.json() == {
+            "code": code,
+            "params": {},
+            "status": status,
+            "title": title,
+            "traceId": response.headers["X-Trace-Id"],
+            "type": f"/problems/{code}",
+        }
+        assert response.headers["Access-Control-Allow-Origin"] == FRONTEND
+        assert int(response.headers["Content-Length"]) == len(response.content)
+        assert schema["paths"][path]["get"]["responses"][str(status)]["content"] == {
+            "application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}
+        }
+    assert rate.headers["Retry-After"] == "5"
+    assert schema["paths"]["/limited"]["get"]["responses"]["429"]["headers"]["Retry-After"] == {
+        "schema": {"type": "string"}
+    }
+    assert direct_error.headers.get_list("Set-Cookie") == ["a=1", "b=2"]
+    for old_header in (
+        "Content-Encoding",
+        "Content-Digest",
+        "Repr-Digest",
+        "Digest",
+        "Content-MD5",
+    ):
+        assert old_header not in direct_error.headers
+
+
+@pytest.mark.parametrize(
+    ("overrides", "allowed_origin"),
+    [
+        ({"Origin": "https://denied.example"}, None),
+        ({"Access-Control-Request-Method": "TRACE"}, FRONTEND),
+        ({"Access-Control-Request-Headers": "x-denied"}, FRONTEND),
+        ({"Access-Control-Request-Private-Network": "true"}, FRONTEND),
+    ],
+)
+async def test_cors_preflight_rejection_keeps_policy_headers(
+    problem_app: FastAPI, overrides: dict[str, str], allowed_origin: str | None
+) -> None:
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=problem_app), base_url="http://test"
+    ) as client:
+        response = await client.options(
+            "/health/live",
+            headers={"Origin": FRONTEND, "Access-Control-Request-Method": "GET", **overrides},
+        )
+    assert response.status_code == 400
+    assert response.headers["Content-Type"] == "application/problem+json"
+    assert response.json() == {
+        "type": "/problems/request.cors_rejected",
+        "title": "CORS preflight rejected",
+        "status": 400,
+        "code": "request.cors_rejected",
+        "params": {},
+    }
+    assert response.headers.get("Access-Control-Allow-Origin") == allowed_origin
+    assert response.headers["Vary"].split(", ") == [
+        "Origin",
+        "Access-Control-Request-Method",
+        "Access-Control-Request-Headers",
+        "Access-Control-Request-Private-Network",
+    ]
+
+
+@pytest.mark.parametrize("use_uow", [True, False], ids=["uow", "vendor"])
+async def test_late_error_keeps_the_initial_response(
+    tokens: TokenFactory, caplog: pytest.LogCaptureFixture, use_uow: bool
+) -> None:
+    failure = HttpProblem("server.unavailable")
+    status = 200 if use_uow else 400
+
+    async def emit_then_fail(_: Scope, __: Receive, send: Send) -> None:
+        await send({"type": "http.response.start", "status": status, "headers": []})
+        await send({"type": "http.response.body", "body": b"first", "more_body": True})
+        raise failure
+
+    async def receive() -> Message:
+        return {"type": "http.disconnect"}
+
+    messages: list[Message] = []
+
+    async def send(message: Message) -> None:
+        messages.append(message)
+
+    scope: Scope = {"type": "http", "method": "GET", "path": "/", "headers": []}
+    app: ASGIApp
+    if use_uow:
+        app = UnitOfWorkMiddleware(
+            emit_then_fail,
+            verifier=tokens.verifier(),
+            session_factory=async_sessionmaker[AsyncSession](),
+            public_paths=["/"],
+        )
+    else:
+        app = partial(serve_problem_http, emit_then_fail)
+    with pytest.raises(HttpProblem) as exc:
+        await app(scope, receive, send)
+
+    assert exc.value is failure
+    assert messages[0]["type"] == "http.response.start"
+    assert messages[0]["status"] == status
+    assert messages[1:] == (
+        [{"type": "http.response.body", "body": b"first", "more_body": True}] if use_uow else []
+    )
+    assert any(record.exc_info and record.exc_info[1] is failure for record in caplog.records)
 
 
 async def test_health_endpoints_are_public(client: httpx2.AsyncClient) -> None:

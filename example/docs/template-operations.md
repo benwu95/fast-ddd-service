@@ -23,8 +23,10 @@ agy plugin install https://github.com/benwu95/fast-ddd-service
 
 使用 Copier 9.19.1、uv 與 Python 3.13.12。預設 Git 來源需要遠端已存在的 `v<kernel_version>` release tag。`TEMPLATE_REF` 對應的 `copier.yml` 決定 `kernel_version`，Git 相依的預設 tag 與服務內 skill 都使用該版本。`.copier-answers.yml` 的 `_commit` 是 template 的 Git describe 值，kernel 版本以 `kernel_version` 為準。
 
+下例以 `v0.1.0` 示範配對 tag。該版本沿用既有 HTTP 錯誤契約。要採用下方矩陣的新版契約，請選包含該變更的配對 release，或依下一節以同一份完整 SHA 取得未發布的 template 與 kernel。
+
 ```sh
-TEMPLATE_REF=main
+TEMPLATE_REF=v0.1.0
 uvx --python 3.13.12 --from copier==9.19.1 copier copy \
   --vcs-ref "$TEMPLATE_REF" --defaults \
   -d service_name=orders-service \
@@ -35,6 +37,8 @@ uv sync --frozen --python 3.13.12
 ```
 
 ### 以指定的 Git commit 重建
+
+未發布的 template 使用包含對應 kernel 程式碼的完整 SHA。依下方流程為 template 與 `kernel_git_rev` 傳入同一份已驗證的 commit。正式發行以同版本的 plugin、template 與 kernel tag 建立服務。發行驗收須從實際發布的 tag 執行 Copier、`uv lock`、`uv sync --frozen` 與三角色 smoke。
 
 在建立服務前選定 template 與 kernel 的 ref。下例從同一 Git 來源取得兩者，可分別指定不同的 branch、tag 或 commit。以 `rev-parse` 解出完整 commit SHA，再將 template SHA 傳給 `--vcs-ref`，將 kernel SHA 傳給 `kernel_git_rev`。選定的 kernel 套件版本仍須與服務內 skill 相符。若 kernel 在另一個 Git repo，從該 repo 解出 SHA，並傳入 `-d "kernel_git_url=$KERNEL_SOURCE"`。
 
@@ -112,6 +116,29 @@ uv run --frozen fast-ddd-alembic check
 檢視產生的 revision；預設第一個業務 revision 接續 `service_0000`。`make migration` 已指定 `service@head` 與 `alembic/versions`，不要另造 service root。kernel 與 service 各保留一個 head。需要整個 service branch 升降版時，以 `downgrade service@base`、`upgrade heads` 操作；kernel branch 不因 service downgrade 消失。接管既有資料庫的服務不使用 `downgrade service@base`，改依 `fast-ddd` skill 的 `references/recipes/brownfield-migration.md` 只在接管點以上往返。
 
 `initialize_service_baseline` 預設 true，持久化後不因 kernel 來源改變而重算。接管已有 service branch 的 repo 時設 false；框架 example 使用 false。若自行改名或替換 baseline，亦須確認此答案，避免再次產生固定 baseline 檔。
+
+## HTTP 錯誤契約與升級
+
+此矩陣適用於同時包含新版 HTTP port 與角色入口的 kernel／template 版本。這些入口的 HTTP 錯誤使用 RFC 9457 `application/problem+json`。Client 依 HTTP status 判斷重試及認證，依 `type` 或 `code` 辨識錯誤，並核對 body 的 `status` 與 HTTP status 相同。使用 `title` 作為可顯示的預設訊息。 [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html)
+
+| 自有入口與情境 | 舊版契約 | 採用共用格式後 |
+|---|---|---|
+| API routing、驗證、認證、權限、業務規則、前置條件 | 已使用 Problem | 既有 status、代碼及 `errors`／`params` 保持原語意。404 仍先於資源版本不符的 412；適用的 `Allow`、`WWW-Authenticate` 及 trace header 保留 |
+| API 明確拋出 `HTTPException(429)` | 500 Problem，遺失 `Retry-After` | 429 `rate_limit.exceeded`，原始 `Retry-After` 保留。其他 4xx／5xx 保留原 status，採對應代碼或 `http.status_<status>` |
+| API route 直接回傳普通 4xx／5xx | 依 route 選擇的 media type 與 body | 同 status 的 Problem，協定 headers 保留；重建 Content-Type 和長度，移除舊 body 的編碼與摘要 |
+| API CORS 拒絕 origin、method、headers 或 private-network preflight | 400 純文字 | 400 `request.cors_rejected`。由 Starlette 判斷授權；`Vary` 和適用的 `Access-Control-*` 保留。允許的 preflight 仍是 200 與原 body、headers |
+| API 與 worker 健康檢查 | GET 健康 200 JSON，探針失敗 503 Problem | 仍為 200 `{"status":"ok"}`／503 `server.unavailable`。worker liveness 也依工作 task，readiness 再檢查 DB |
+| Worker routing、method 與未預期例外 | 404／405 FastAPI detail 或純文字 500 | 404／405／500 Problem。405 保留 `Allow: GET`；HEAD 的 405 只有 headers。尾端斜線的 307 轉址保留 |
+| Consumer `GET /health/live` 與對應 HEAD | 健康 204 空 body；ping false 為 500 空 body，例外為 500 純文字 | 健康 204 不變；失敗 500 `server.internal_error`，HEAD 只有 headers |
+| Consumer 路徑與 method | FastStream 404／405 文字內容 | 404／405 Problem，405 保留 `Allow: GET, HEAD`。精確路徑與尾端斜線的 404 保留 |
+| Realtime 掛載的 HTTP 請求 | 原生 400 transport／origin／版本錯誤、401 拒絕連線、404 未知路徑、405 method；純文字或 JSON | 同 status 的 Problem，保留適用 CORS headers。成功 OPTIONS、WebSocket upgrade／close 與 Socket.IO ack 沿用原協定 |
+| 未預期例外與串流中斷 | 依入口原有例外處理 | 尚未開始的 HTTP 回應為 500 `server.internal_error`，log 提供診斷。已開始的回應依入口終止或傳遞錯誤，單一 response start 與既有串流終止語意維持 |
+
+升級 client 時，把純文字、空 body 或 FastAPI `detail` 的分支改為解析 Problem。以原本的 status、`Allow`、`WWW-Authenticate`、`Retry-After`、`Vary` 和適用的 trace／CORS headers 做對照，HEAD 依 headers 驗證。成功與 207 逐筆結果沿用原契約。Gateway 與 ASGI server 自行產生的拒絕使用各自格式。
+
+公開 API 的 OpenAPI 對明列的 4xx／5xx 使用 Problem schema，保留已定義的 Problem 擴充 schema 與 examples。應用程式明列的 `default` 仍可描述轉址等其他結果，跨文件 response 參照沿用服務定義。對在本文件宣告的 429，OpenAPI 同時描述 `Retry-After`。更新以 OpenAPI 產生的 SDK，重跑 client 合約及三角色探針。獨立 health app 與 middleware response 依上表驗收。
+
+接管既有服務時，先確認並在服務 repo 保存擁有者核准的格式與端點。依記錄維持既有 formatter、OpenAPI 與 baseline，或逐個採用已核准的 RFC 9457 入口。 [Brownfield HTTP policy recipe](../.agents/skills/fast-ddd/references/recipes/brownfield-http-policy.md)
 
 ## 品質與容器
 

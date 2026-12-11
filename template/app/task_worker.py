@@ -9,6 +9,7 @@ from contextlib import AsyncExitStack, contextmanager
 import asyncpg
 import uvicorn
 from fast_ddd_port.http import health_router
+from fast_ddd_port.problems import install_problem_handlers
 from fast_ddd_port.settings import load_settings
 from fast_ddd_port.tasks import TaskRegistry, build_worker
 from fastapi import FastAPI
@@ -40,6 +41,7 @@ def build_task_worker(runtime: Runtime, connection: asyncpg.Connection) -> PgQue
 
 def build_health_app(runtime: Runtime, worker_task: asyncio.Task[None]) -> FastAPI:
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+    install_problem_handlers(app, handle_unexpected=True)
     app.include_router(
         health_router(
             runtime.engine,

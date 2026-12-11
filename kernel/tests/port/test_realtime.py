@@ -204,11 +204,70 @@ async def test_only_websocket_transport_is_served(tokens: TokenFactory, amqp_url
                 f"{PATH}/socket.io/", params={"EIO": "4", "transport": "polling"}
             )
         assert response.status_code == 400
+        assert response.headers["content-type"] == "application/problem+json"
+        assert response.json()["status"] == 400
         await refused_errors(
             running.url,
             {"token": tokens.token(organization_id=uuid4())},
             transports=["polling"],
         )
+
+
+async def test_mounted_http_errors_keep_engineio_status_and_cors(
+    tokens: TokenFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    origin = "https://frontend.test"
+    app = plain_app()
+    mount = mount_realtime(
+        app,
+        verifier=tokens.verifier(),
+        resources={},
+        rabbitmq_url="amqp://guest:guest@localhost/",
+        service=SERVICE,
+        cors_allowed_origins=[origin],
+    )
+    endpoint = f"{PATH}/socket.io/"
+    query = "?EIO=4&transport=websocket"
+    try:
+        async with httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=app), base_url="http://test"
+        ) as http:
+            for method, path, caller, status, code, allowed in (
+                ("GET", f"{PATH}/missing", origin, 404, "request.route_not_found", None),
+                ("GET", endpoint + query, "https://denied.example", 400, "http.status_400", None),
+                (
+                    "GET",
+                    endpoint + "?EIO=3&transport=websocket",
+                    origin,
+                    400,
+                    "http.status_400",
+                    origin,
+                ),
+                ("DELETE", endpoint + query, origin, 405, "request.method_not_allowed", origin),
+            ):
+                response = await http.request(method, path, headers={"Origin": caller})
+                assert response.status_code == status
+                assert response.headers["content-type"] == "application/problem+json"
+                assert response.headers.get("access-control-allow-origin") == allowed
+                assert response.json()["status"] == status
+                assert response.json()["type"] == f"/problems/{code}"
+                assert response.json()["title"]
+
+            options = await http.options(endpoint + query, headers={"Origin": origin})
+            assert options.status_code == 200
+            assert options.headers["access-control-allow-origin"] == origin
+            assert options.content == b"OK"
+            await mount.close()
+            monkeypatch.setattr(mount.server.eio, "start_service_task", False)
+            unavailable = await http.get(
+                endpoint + query, headers={"Origin": origin, "Upgrade": "websocket"}
+            )
+            assert unavailable.status_code == 401
+            assert unavailable.headers["content-type"] == "application/problem+json"
+            assert unavailable.json()["status"] == 401
+            assert unavailable.headers["access-control-allow-origin"] == origin
+    finally:
+        await mount.close()
 
 
 @pytest.mark.parametrize(

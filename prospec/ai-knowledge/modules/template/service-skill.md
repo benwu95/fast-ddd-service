@@ -37,7 +37,7 @@
 
 1. 改服務 skill → `template/.agents/skills/` → `make template-references`（同步副本、recopy example、ownership）→ `test_service_skill_contract.py` 的結構與引用檢查；symlink 由 `_preserve_symlinks` 保留。answers 的 `_commit` 變動不提交。
 2. 改 recipe → 只引用參考副本或該 recipe 自身 diff 定義的測試名稱，kernel 呼叫寫出所屬模組；改 `.importlinter` 時同步 `app-lib.md` 的 diff；改 `alembic.ini`、`alembic/env.py`、`ruff.toml`、`.pre-commit-config.yaml`、`models.py` 或 `tests/runtime/` 時重產 `brownfield-migration.md` 的 diff；改 `app/wiring.py`、`models.py`、`tests/conftest.py`、`tests/support.py` 或 kernel 的 auth／commands API 時重產 `legacy-identity.md` 的 diff。
-3. 改接管 HTTP policy 的範例 → `example/tests/template/brownfield_http_policy/` → `make template-references` 同步兩份副本 → 兩個 app 的 POST OpenAPI 均比對固定 JSON 基準，wire output 獨立驗收。
+3. 接管 HTTP policy 時先保存服務擁有者核准的格式。改 `brownfield_http_policy/` fixture 後同步參考副本，分別比對固定 OpenAPI 與 wire。
 4. 改 read projection 範例 → `example/tests/template/brownfield_read_projection/` → `make template-references` 同步兩份副本 → 以 `postgres:18` 驗證 SQL `NULL`／JSON `null`、快照隔離、`EXPLAIN ANALYZE` 與無探針 A/A + A/B，並在隔離生成服務以 `-c pytest.ini` 重跑。
 5. 改 PostgreSQL 寫入驗證 → `example/tests/template/brownfield_write_verification/` → 同步兩份 skill 副本 → 依 `references/rules/testing.md` 連結的指引驗證原 migrations、實際 bind、scope 與反向 writer 競爭。
 6. 改版本檢查 → `check_kernel_version.py` → `test_kernel_version_check.py`（含經 `make` 執行與非 UTF-8 locale）；腳本不在服務 lint 範圍，由根目錄 `tooling` 明確傳入 ruff 與 pyright。

@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import cast
 from unittest.mock import MagicMock, Mock
 
+import httpx2
 import pytest
 
 from tests.template import runtime_support
@@ -65,6 +66,7 @@ def test_runtime_environment_overrides_defaults_and_isolates_inherited_settings(
     )
 
 
+@pytest.mark.parametrize("generated_service", ["git-pin", "path"], indirect=True)
 @pytest.mark.parametrize("role", ROLES)
 def test_empty_service_roles_start_and_stop_with_real_infrastructure(
     generated_service: Path,
@@ -82,6 +84,22 @@ def test_empty_service_roles_start_and_stop_with_real_infrastructure(
         generated_service, role_command(generated_service, role, port), environment, log
     ) as process:
         wait_health(port, role, process, log)
+        with httpx2.Client(base_url=f"http://127.0.0.1:{port}", timeout=2) as http:
+            method_error = http.post("/health/live")
+            missing = http.get("/unknown")
+        assert method_error.status_code == 405
+        assert method_error.headers["Allow"] == ("GET, HEAD" if role == "consumer" else "GET")
+        assert missing.status_code == (401 if role == "api" else 404)
+        if role == "api":
+            assert missing.headers["WWW-Authenticate"] == "Bearer"
+        for response, code in (
+            (method_error, "request.method_not_allowed"),
+            (missing, "auth.unauthenticated" if role == "api" else "request.route_not_found"),
+        ):
+            assert response.headers["Content-Type"] == "application/problem+json"
+            assert response.json()["status"] == response.status_code
+            assert response.json()["type"] == f"/problems/{code}"
+            assert response.json()["title"]
         assert infrastructure.consumers() == []
         assert infrastructure.queues() == []
         process.send_signal(signal.SIGTERM)

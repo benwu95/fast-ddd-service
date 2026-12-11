@@ -22,6 +22,7 @@ Before reading or changing anything else, run `make kernel-version` from the ser
 
 - Paths that start with `references/` are relative to the directory that contains this SKILL.md. Every other path, such as `app/...`, `tests/...` or `docs/template-operations.md`, is relative to the service root.
 - Pick the workflow that matches the request, read its file, and load only the rules and reference code it lists.
+- Before changing an existing HTTP service, use `references/recipes/brownfield-http-policy.md` to confirm its error contract or apply the service owner's recorded decision. Keep the approved scope in force on subsequent changes.
 - `references/example/` is a read-only copy of the framework's billing reference service. Copy its patterns into this service's own files; never import from it or edit it.
 - Generate only what the user asked for. A new aggregate gets list, get, create, PATCH and delete; anything else needs an explicit request.
 - A table that must keep its legacy identity (string ids or a composite key, a string tenant claim, integer epoch times) and meets the three premises in the "When to use" section of `references/recipes/legacy-identity.md` follows that recipe instead of `references/workflows/aggregate.md`; the unit is the table, not the whole context. The domain-command, batch-operation and event-handler workflows, the batch-operations, archive-snapshot and operation-history recipes and `references/decisions.md` do not apply to that table, and the recipe covers CRUD only.

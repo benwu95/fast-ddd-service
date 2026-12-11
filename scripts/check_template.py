@@ -39,6 +39,7 @@ REFERENCE_SOURCES = (
     "tests/core/test_invoice.py",
     "tests/port",
     "tests/support.py",
+    "tests/template/atomic_parent_child_batch",
     "tests/template/brownfield_http_policy",
     "tests/template/brownfield_read_projection",
     "tests/template/brownfield_redis_cache",

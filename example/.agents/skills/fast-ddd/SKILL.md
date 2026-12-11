@@ -49,6 +49,7 @@ Recipes add features that no workflow generates by default. Use one only when th
 |---|---|
 | Export a filtered list as a spreadsheet | `references/recipes/export.md` |
 | Batch-create, batch-update, batch-delete or another batch command | `references/recipes/batch-operations.md` |
+| Create a parent, its children and their result rows in one transaction | `references/recipes/atomic-parent-child-batch.md` |
 | Keep a snapshot of an aggregate at every change (archive) | `references/recipes/archive-snapshot.md` |
 | Show who changed a resource and when (operation history) | `references/recipes/operation-history.md` |
 | Handle an event's whole batch at once in an event handler | `references/recipes/batch-event-handler.md` |

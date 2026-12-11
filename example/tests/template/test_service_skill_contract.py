@@ -27,6 +27,7 @@ WORKFLOWS = (*CODE_WORKFLOWS, "secret-protection")
 RECIPES = (
     "export",
     "batch-operations",
+    "atomic-parent-child-batch",
     "archive-snapshot",
     "operation-history",
     "batch-event-handler",
@@ -43,6 +44,7 @@ RECIPES = (
 )
 RECIPE_SECTIONS = ("When to use", "Files to change", "Steps", "Required tests")
 RECIPE_KERNEL_APIS = {
+    "atomic-parent-child-batch": ("after_commit", "current_session_provider", "execute"),
     "brownfield-http-policy": (
         "build_telemetry",
         "execute",
@@ -508,6 +510,17 @@ def test_batch_operations_recipe_covers_each_form() -> None:
         assert f"{form}, use case" in steps
     for name in ("create_batch", "apply_batch", "success_status=201", "success_status=204"):
         assert name in steps
+
+
+def test_batch_recipes_link_to_each_other() -> None:
+    independent = "batch-operations"
+    atomic = "atomic-parent-child-batch"
+    batch_paths = {f"references/recipes/{name}.md" for name in (independent, atomic)}
+    for name, other in ((independent, atomic), (atomic, independent)):
+        references = REFERENCE_PATH.findall(section(recipe(name), "When to use"))
+        assert [reference for reference in references if reference in batch_paths] == [
+            f"references/recipes/{other}.md"
+        ]
 
 
 def markdown_rows(text: str) -> list[list[str]]:

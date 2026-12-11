@@ -1,9 +1,9 @@
 ---
 feature: service-template
 status: active
-last_updated: 2026-12-10
+last_updated: 2026-12-11
 story_count: 12
-req_count: 24
+req_count: 25
 ---
 
 # service-template
@@ -210,6 +210,12 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN Claude Code、Codex 或 agy 以自動觸發或手動呼叫載入 skill，THEN 能讀取 `references/` 下的檔案。
 - WHEN 在新產生的服務中依工作流程新增 bounded context，THEN 產出通過服務的 `make check`。
 
+#### REQ-TEMPLATE-025: brownfield PostgreSQL 原生寫入驗證
+`fast-ddd` 的測試規則提供可重跑的 brownfield PostgreSQL 寫入契約與鎖定範例。
+- WHEN 用固定 legacy Alembic revision 建立 PostgreSQL fixture 並透過 asyncpg 執行 Core 與文字 SQL，THEN 可核對 bind 值與型別、具名 bind 命名衝突、缺欄位 SQLSTATE、scope 撤銷、INSERT trigger、直接 UPDATE 冷路徑、整數範圍、RETURNING、列數、資料庫時鐘、rollback 與實際讀回。
+- WHEN 兩版 writer 互換順序競爭，THEN 以不同 PostgreSQL backend 配對等待，並從 transaction 結果核對鎖後 scope、同鍵重試、實體唯一限制、SAVEPOINT 成功／失敗、外層 commit 與獨立 ledger。
+- WHEN 依參考範例診斷同鍵及獨立鍵，THEN 可重現 schema、bind、PID、xid、pool checkout、cursor、已觀測等待與 commit 區間，並辨識觀測門檻、覆蓋率與獨立鍵先完成的證據。
+
 ---
 
 ### US-9: 由 skill 引導機密保護設定 [P1]
@@ -399,6 +405,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-11 | add-native-postgresql-write-verification | ADDED REQ-TEMPLATE-025 | REQ-TEMPLATE-025 |
 | 2026-12-10 | add-brownfield-read-projection-recipe | ADDED REQ-TEMPLATE-024; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-024, REQ-TEMPLATE-013 |
 | 2026-12-09 | brownfield-factory-profiles | ADDED REQ-TEMPLATE-023 | REQ-TEMPLATE-023 |
 | 2026-12-09 | brownfield-worker-builds | ADDED REQ-TEMPLATE-020; ADDED REQ-TEMPLATE-021; ADDED REQ-TEMPLATE-022 | REQ-TEMPLATE-020, REQ-TEMPLATE-021, REQ-TEMPLATE-022 |

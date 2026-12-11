@@ -3,7 +3,7 @@ feature: service-template
 status: active
 last_updated: 2026-12-11
 story_count: 12
-req_count: 26
+req_count: 27
 ---
 
 # service-template
@@ -236,10 +236,10 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 ### US-10: 依 recipe 加入非預設功能 [P0]
 
-作為在服務 repo 中以 agent 開發的後端開發者，我要在需要 export、其他批次操作、archive 快照、operation history、批次 event handler、即時推播、跨 bounded context 的共用程式碼、接管既有 PostgreSQL schema 與 Alembic 歷史、獨立部署 HTTP／PostgreSQL API、保留 legacy 資料表的字串 ID、composite key、字串 tenant claim 與 epoch-second 時間、接管既有 FastAPI 服務的 HTTP policy，以 service-owned read projection 接管既有 schema 查詢與效能量測，或分階段接管 PostgreSQL 寫入函式時，由 `fast-ddd` 依 recipe 加入，以便這些功能只在要求時出現，並沿用 kernel 實際提供的 API 與必要測試。
+作為在服務 repo 中以 agent 開發的後端開發者，我要在需要 export、其他批次操作、archive 快照、operation history、批次 event handler、即時推播、跨 bounded context 的共用程式碼、接管既有 PostgreSQL schema 與 Alembic 歷史、獨立部署 HTTP／PostgreSQL API、保留 legacy 資料表的字串 ID、composite key、字串 tenant claim 與 epoch-second 時間、接管既有 FastAPI 服務的 HTTP policy，以 service-owned read projection 接管既有 schema 查詢與效能量測，分階段接管 PostgreSQL 寫入函式，或混合部署時接管既有 Redis cache，由 `fast-ddd` 依 recipe 加入，以便這些功能只在要求時出現，並沿用 kernel 實際提供的 API 與必要測試。
 
 **Acceptance Scenarios:**
-- WHEN 檢視 `fast-ddd`，THEN SKILL.md 的 Recipes 表列出十三份 recipe，每份寫明採用時機、修改範圍、步驟與必要測試，並註明只在使用者要求時採用。
+- WHEN 檢視 `fast-ddd`，THEN SKILL.md 的 Recipes 表列出十四份 recipe，每份寫明採用時機、修改範圍、步驟與必要測試，並註明只在使用者要求時採用。
 - WHEN 檢查 recipe 引用的 kernel 名稱與關鍵字參數，THEN 都能在 kernel 解析。
 - WHEN 依 export recipe 匯出，THEN 匯出筆數有上限，超過時以 422 拒絕整個請求。
 - WHEN 框架 CI 在產生的服務套用 `app/lib` recipe，THEN 服務的 `make check` 通過；未套用 contract 變更時失敗。
@@ -249,6 +249,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 框架 CI 執行既有 FastAPI 服務的 HTTP policy recipe，THEN 合成基準與接管 app 各自符合固定的 OpenAPI 與 HTTP 回應契約，雙方同步改動 OpenAPI 元件時也可偵測差異。
 - WHEN 框架 CI 執行 brownfield read projection recipe，THEN list／detail 投影與共用 ORM metadata 不變性、SQL 診斷（`loaded_as_persistent == 0`）、`EXPLAIN ANALYZE` 唯一鍵前提檢查及分離探針之 A/A + 反轉 A/B 量測於隔離生成服務通過。
 - WHEN 框架或隔離生成服務執行 PostgreSQL 寫入函式接管套件，THEN 可重跑角色權限、revision 往返、雙向混寫、statement snapshot 與交易回滾驗收。
+- WHEN 框架或隔離生成服務執行 Redis cache 接管套件，THEN 可重跑雙向交錯讀寫、提交後失效、tenant scope、HTTP 錯誤與 rollback 驗收。
 
 #### REQ-TEMPLATE-013: skill 的非預設功能 recipe
 服務內的 `fast-ddd` 以 recipe 提供非預設功能的做法，使用者要求時才加入服務。
@@ -258,7 +259,8 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 使用者要求接管既有 FastAPI 服務並保留原有 HTTP policy，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-019 的對應 recipe。
 - WHEN 使用者要求從既有 schema 建立保留原有授權、排序與分頁契約的 service-owned read projection，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-024 的對應 recipe。
 - WHEN 使用者要求讓舊版直接寫表與新版 PostgreSQL 寫入函式共存，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-026 的接管 recipe。
-- WHEN 檢查 recipe，THEN Recipes 表所列的十三份 recipe 都有採用時機、修改範圍、步驟與必要測試，引用的路徑、測試名稱、kernel 名稱與關鍵字參數都存在。
+- WHEN 使用者要求混合部署時接管既有 Redis cache，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-027 的接管 recipe。
+- WHEN 檢查 recipe，THEN Recipes 表所列的十四份 recipe 都有採用時機、修改範圍、步驟與必要測試，引用的路徑、測試名稱、kernel 名稱與關鍵字參數都存在。
 - WHEN 依 export recipe 匯出，THEN 匯出筆數有上限，超過時整個請求以 422 拒絕且不截斷，試算表中的字串一律寫成文字而非公式。
 
 ---
@@ -330,6 +332,15 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 兩版 writer 依兩種順序競爭同一鍵，THEN 以 PostgreSQL 觀測指定 backend 等待，確認實際回傳、trigger／constraint 行為、按提交次序的最終資料，以及 deferred constraint 在外層 commit 失敗後的完整 rollback。
 - WHEN 兩條呼叫路徑在 READ COMMITTED 以獨立連線安排讀取前與後提交，THEN 兩版維持相同的 statement snapshot 語意。函式開始後、內部讀取前已提交的資料會出現在該次讀取結果。
 - WHEN 依 recipe 演練部署，THEN 安裝與驗權後才啟用、停用且排空函式呼叫並驗證直接寫入後才降版。參考套件可於框架與生成服務執行，從真實 driver 呼叫報告 bind、資料範圍、call count、持鎖及延遲。
+
+---
+
+#### REQ-TEMPLATE-027: 可重跑的 Redis cache 混合版本接管 recipe
+服務內 `fast-ddd` 提供 opt-in Redis cache 混合版本接管 recipe 和獨立可執行的 Redis、PostgreSQL、ASGI 驗收。
+- WHEN 兩版 writer 對同一既有 tenant key 交替填補，THEN 兩版的交叉暖讀保留 Redis 原始 bytes、HTTP 回應及 TTL，tenant 隔離持續有效，舊版在 PostgreSQL commit 後才送出 DEL，重算回填後能由新版讀取，rollback 後舊版亦能讀取新版值。
+- WHEN 遇到 JSON null、缺鍵、Redis 讀取錯誤、不支援舊值或 HTTP 編碼超界，THEN 新版依各自狀態執行明定的 fallback／回填策略，舊版對照已部署版本的故障基準。可撤銷的 scope 每次以 PostgreSQL 判定。合成兩版的 HTTP 錯誤均使用 RFC 9457 application/problem+json。
+- WHEN 驗收 cold、warm 和 fallback 路徑，THEN 逐次核對 Redis GET／SET 和 PostgreSQL SQL 次數與寫入條件，跨版暖讀維持既有的資料查詢與快取寫入行為，需即時授權的暖讀只執行 scope 查詢。
+- WHEN 依 recipe 規劃接管，THEN 對實際已部署版本驗證 key、原始值、期限、失效、授權及回應，雙向相容後才在共用 key 切換 writer。不相容時為 key 升版安排相容 reader、失效及 rollback。框架及生成服務可重跑交付的參考套件。
 
 ---
 
@@ -416,6 +427,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-11 | add-brownfield-redis-cache-recipe | ADDED REQ-TEMPLATE-027; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-027, REQ-TEMPLATE-013 |
 | 2026-12-11 | staged-postgresql-write-functions | ADDED REQ-TEMPLATE-026; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-026, REQ-TEMPLATE-013 |
 | 2026-12-11 | add-native-postgresql-write-verification | ADDED REQ-TEMPLATE-025 | REQ-TEMPLATE-025 |
 | 2026-12-10 | add-brownfield-read-projection-recipe | ADDED REQ-TEMPLATE-024; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-024, REQ-TEMPLATE-013 |

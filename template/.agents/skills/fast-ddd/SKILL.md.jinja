@@ -1,6 +1,6 @@
 ---
 name: fast-ddd
-description: Build and change this fast-ddd service, including bounded contexts, aggregates, domain commands, batch operations, event handlers, MQ consumers, background tasks and cron schedules, following the fast-ddd kernel's layering and conventions; on request also adds exports, batch-create/update/delete, archive snapshots, operation history, batch event handlers, realtime push, shared app/lib code or the takeover of an existing PostgreSQL database and its Alembic history, or tables that keep a legacy identity (string ids, composite keys, a string tenant claim, epoch-second times), or preserves an existing FastAPI service's HTTP policy during takeover, or reads tailored service-owned projections from a brownfield PostgreSQL schema; also sets up secret protection for the agent host.
+description: Build and change this fast-ddd service, including bounded contexts, aggregates, domain commands, batch operations, event handlers, MQ consumers, background tasks and cron schedules, following the fast-ddd kernel's layering and conventions; on request also adds exports, batch-create/update/delete, archive snapshots, operation history, batch event handlers, realtime push, shared app/lib code or the takeover of an existing PostgreSQL database and its Alembic history, or tables that keep a legacy identity (string ids, composite keys, a string tenant claim, epoch-second times), or preserves an existing FastAPI service's HTTP policy during takeover, or reads tailored service-owned projections from a brownfield PostgreSQL schema, or takes over an existing Redis cache during a mixed-version deployment; also sets up secret protection for the agent host.
 ---
 
 # fast-ddd
@@ -59,6 +59,7 @@ Recipes add features that no workflow generates by default. Use one only when th
 | Preserve an existing FastAPI service's CORS, auth order, request body and response contract while adopting kernel transactions and telemetry | `references/recipes/brownfield-http-policy.md` |
 | Read tailored service-owned scalar/DTO projections from a brownfield PostgreSQL schema while preserving contracts and verifying plans and benchmarks | `references/recipes/brownfield-read-projection.md` |
 | Stage a service-owned PostgreSQL write function while legacy and new writers coexist | `references/recipes/staged-postgresql-write-functions.md` |
+| Take over an existing Redis cache during a mixed-version deployment | `references/recipes/brownfield-redis-cache.md` |
 
 ## Rules
 

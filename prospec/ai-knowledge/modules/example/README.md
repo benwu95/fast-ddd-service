@@ -38,6 +38,7 @@
 6. 改 worker lifecycle → task_worker／settings → health、signal／cleanup tests；timeout oracle 須區分產品時限與測試 watchdog。
 7. 改共通骨架 → 先改 template，再由 generator 同步；業務初始化檔與 migration chain 保留。
 8. 改 skill 參考清單內的檔案（billing、customer consumer、notification、登記位置、對應測試）→ 執行 `make template-references` 同步 template 副本、example 副本與 ownership。
+9. 改 Redis 接管驗收 → `tests/template/brownfield_redis_cache/` → 執行該目錄的 pytest 並同步參考副本。Redis client 固定在 example 的 dev group。
 
 ## Ripple Effects
 - Invoice event 同時供 MQ 發送與 task enqueue；變更需檢查兩種用途。

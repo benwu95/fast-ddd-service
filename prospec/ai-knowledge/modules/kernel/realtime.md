@@ -24,7 +24,7 @@
 
 ## Modification Guide
 1. 改 room 規則 → 只改 adapter 的 room 函式；port 的 join 與推播都呼叫它們，並更新跨組織隔離測試。
-2. 改連線或 join 行為 → `fast_ddd_port/realtime.py` 的 `_Handlers`；拒絕內容沿用 `problem_json`，不新增 `KERNEL_CODES`。
+2. 改連線或 join 行為 → `_Handlers` 與 `problem_json`。掛載的 HTTP 錯誤透過 `serve_problem_http()` 表示，Socket.IO ack 與 WebSocket close 沿用原協定。
 3. 升級 python-socketio → 先跑 `tests/test_socketio_stubs.py` 與 RabbitMQ 4 跨實例測試；extra 鎖在 `<5.19`。
 
 ## Pitfalls

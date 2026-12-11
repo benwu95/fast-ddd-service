@@ -589,6 +589,8 @@ controller base 和批次 runner 實作為 `fast_ddd_adapter.controller` 的兩�
 
 ### 9.6 錯誤代碼與 i18n
 
+標準 API、consumer／worker 探針與自有 Socket.IO mount 的 HTTP 錯誤共用 Problem renderer。操作指引列出各入口的 status、headers、格式與升級步驟。既有服務接管時先保存服務擁有者核准的格式。 [HTTP 錯誤契約與升級](../template/docs/template-operations.md#http-錯誤契約與升級)
+
 **分工**：
 
 - **後端的錯誤訊息一律是英文**：`title`、`detail`、逐欄錯誤的 `detail` 都是英文，不依 `Accept-Language` 或任何語系設定改變。後端不做在地化。
@@ -944,11 +946,11 @@ kernel 用 OpenTelemetry metrics 提供以下指標，服務不需要自己加�
 
 - HTTP 用純 ASGI middleware 實作，不用 Starlette 的 `BaseHTTPMiddleware`，避免 ContextVar 在 middleware 和 endpoint 之間傳遞的問題。
 - middleware 的順序（由外到內）：OpenTelemetry 的 instrumentation → CORS → unit-of-work middleware（含 JWT 驗證）→ router。OpenTelemetry 必須在最外層，unit-of-work middleware 讀取 trace id 時 span 才已經存在；CORS 必須在 JWT 驗證之外，preflight 的 `OPTIONS` 請求不帶 token。
-- **unit-of-work middleware 負責 415、500 和 `X-Trace-Id`**：
+- **unit-of-work middleware 負責 415、內層非預期錯誤和 `X-Trace-Id`**：
   - 有 body 的請求，Content-Type 不是 `application/json` 時回 415（第 9.5 節）。
-  - 它攔截所有未處理的例外，寫 log，自己產生 500 的 problem+json（`server.internal_error`）。不交給 FastAPI 的 `Exception` handler：實測（FastAPI 0.143、Starlette 1.8）`Exception` handler 由最外層的 `ServerErrorMiddleware` 執行，回應不會經過 CORS，500 沒有 `Access-Control-Allow-Origin`，瀏覽器會擋下回應，前端讀不到 `traceId`。
-  - 它在每個回應（包括 401、500）加上 `X-Trace-Id`。
-  - `DomainError`、驗證錯誤等已知例外仍由 FastAPI 的 exception handler 轉成 problem+json，這些 handler 在 middleware 內層執行，回應會經過 CORS。
+  - 內層的未處理例外在 response start 前會寫 log，產生 500 `server.internal_error` 並經過 CORS。已開始的回應保持單一 response start，記錄診斷並讓例外繼續傳至 ASGI server。
+  - 它在通過此 middleware 的回應（包括 401、500）加上 `X-Trace-Id`。CORS preflight 由 Starlette 先決定，拒絕時採 Problem，沿用 CORS headers。
+  - FastAPI handlers 渲染 `DomainError`、驗證錯誤及 `HTTPException`；UoW 也處理直接送出的普通 HTTP 錯誤。外層 FastAPI fallback 及獨立 worker app 在未送出的非預期錯誤時以相同 renderer 產生安全 500。
 - MQ 的 subscriber wrapper 以 FastStream 的 `BaseMiddleware`（`consume_scope`）或 subscriber decorator 實作，搭配 `AckPolicy.MANUAL`（第 11 節）。FastStream 同時處理多則訊息時，每則訊息都有自己的 context，不會共用 session。
 
 ## 13. 型別、測試與品質檢查

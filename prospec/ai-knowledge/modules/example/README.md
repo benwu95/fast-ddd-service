@@ -35,7 +35,7 @@
 3. 加入口 → port wrapper → controller → wiring；composition 留在 bootstrap／entry points。
 4. 加通知 → event handler enqueue → task registry → NotificationClient → transport tests。
 5. 加數量無上限的大量作業 → 依 fast-ddd skill 的 `references/workflows/batch-operation.md` step 5 實作扇出與工作 → drain worker 驗證每個 UoW 的事件數。
-6. 改 worker lifecycle → task_worker／settings → health、signal／cleanup tests；timeout oracle 須區分產品時限與測試 watchdog。
+6. 改角色 HTTP 或 lifecycle → main／consumer／task_worker → runtime ASGI、生成服務三角色及 cleanup tests。consumer 維持 FastStream CLI 類型，探針 status、middleware 次序與協定 headers 皆應有對照。
 7. 改共通骨架 → 先改 template，再由 generator 同步；業務初始化檔與 migration chain 保留。
 8. 改 skill 參考清單內的檔案（billing、customer consumer、notification、登記位置、對應測試）→ 執行 `make template-references` 同步 template 副本、example 副本與 ownership。
 9. 改 Redis 接管驗收 → `tests/template/brownfield_redis_cache/` → 執行該目錄的 pytest 並同步參考副本。Redis client 固定在 example 的 dev group。

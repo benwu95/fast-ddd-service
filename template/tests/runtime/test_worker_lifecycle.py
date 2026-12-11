@@ -2,6 +2,7 @@ import asyncio
 from typing import cast
 from unittest.mock import AsyncMock, Mock
 
+import httpx2
 import pytest
 import uvicorn
 from fast_ddd_adapter.observability import Telemetry
@@ -84,8 +85,6 @@ async def test_drain_timeout_cancels_unresponsive_worker_and_health(
 async def test_worker_role_health_tracks_its_task_and_exposes_no_business_routes(
     engine: object,
 ) -> None:
-    import httpx2
-
     resources = runtime()
     resources.engine = engine
 
@@ -105,15 +104,91 @@ async def test_worker_role_health_tracks_its_task_and_exposes_no_business_routes
         async with httpx2.AsyncClient(
             transport=httpx2.ASGITransport(app=app), base_url="http://worker.test"
         ) as client:
-            assert (await client.get("/health/live")).status_code == 200
-            assert (await client.get("/health/ready")).status_code == 200
+            for path in ("/health/live", "/health/ready"):
+                healthy = await client.get(path)
+                assert healthy.status_code == 200
+                assert healthy.headers["Content-Type"] == "application/json"
+                assert healthy.json() == {"status": "ok"}
             running.cancel()
             await asyncio.gather(running, return_exceptions=True)
-            assert (await client.get("/health/live")).status_code == 503
-            assert (await client.get("/health/ready")).status_code == 503
+            for path in ("/health/live", "/health/ready"):
+                unhealthy = await client.get(path)
+                assert unhealthy.status_code == 503
+                assert unhealthy.headers["Content-Type"] == "application/problem+json"
+                assert unhealthy.json() == {
+                    "type": "/problems/server.unavailable",
+                    "title": "Service unavailable",
+                    "status": 503,
+                    "code": "server.unavailable",
+                    "params": {},
+                }
     finally:
         running.cancel()
         await asyncio.gather(running, return_exceptions=True)
+
+
+async def test_worker_health_routing_preserves_allow_head_and_redirect() -> None:
+    running = Mock(spec=asyncio.Task)
+    app = task_worker.build_health_app(cast(Runtime, runtime()), cast(asyncio.Task[None], running))
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=app), base_url="http://worker.test"
+    ) as client:
+        missing = await client.get("/docs")
+        assert missing.status_code == 404
+        assert missing.headers["Content-Type"] == "application/problem+json"
+        assert missing.json() == {
+            "type": "/problems/request.route_not_found",
+            "title": "Route not found",
+            "status": 404,
+            "code": "request.route_not_found",
+            "params": {},
+        }
+
+        method_error = await client.post("/health/live")
+        assert method_error.status_code == 405
+        assert method_error.headers["Content-Type"] == "application/problem+json"
+        assert method_error.headers["Allow"] == "GET"
+        assert method_error.json() == {
+            "type": "/problems/request.method_not_allowed",
+            "title": "Method not allowed",
+            "status": 405,
+            "code": "request.method_not_allowed",
+            "params": {},
+        }
+        head = await client.head("/health/live")
+        assert head.status_code == 405
+        assert head.content == b""
+        assert head.headers == method_error.headers
+
+        redirect = await client.get("/health/live/")
+        assert redirect.status_code == 307
+        assert redirect.headers["Location"] == "http://worker.test/health/live"
+        assert redirect.content == b""
+    running.done.assert_not_called()
+
+
+async def test_worker_reports_unexpected_probe_failure_as_safe_problem(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    failure = RuntimeError("worker failure diagnostic")
+    running = Mock(spec=asyncio.Task)
+    running.done.side_effect = failure
+    app = task_worker.build_health_app(cast(Runtime, runtime()), cast(asyncio.Task[None], running))
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=app, raise_app_exceptions=False),
+        base_url="http://worker.test",
+    ) as client:
+        response = await client.get("/health/live")
+    assert response.status_code == 500
+    assert response.headers["Content-Type"] == "application/problem+json"
+    assert response.json() == {
+        "type": "/problems/server.internal_error",
+        "title": "Internal server error",
+        "status": 500,
+        "code": "server.internal_error",
+        "params": {},
+    }
+    assert any(record.exc_info and record.exc_info[1] is failure for record in caplog.records)
 
 
 async def test_run_worker_installs_signals_and_closes_all_resources_after_stop(

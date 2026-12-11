@@ -1,13 +1,16 @@
 import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from http import HTTPStatus
 from typing import Any, cast
 from urllib.parse import quote
 
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from fast_ddd.context import current_trace_id
@@ -34,6 +37,7 @@ KERNEL_CODES: Mapping[str, tuple[int, str]] = {
     "request.method_not_allowed": (405, "Method not allowed"),
     "request.unsupported_media_type": (415, "Unsupported media type"),
     "request.content_too_large": (413, "Content too large"),
+    "request.cors_rejected": (400, "CORS preflight rejected"),
     "validation.failed": (422, "Validation failed"),
     "auth.unauthenticated": (401, "Authentication required"),
     "auth.token_invalid": (401, "Invalid token"),
@@ -47,6 +51,28 @@ KERNEL_CODES: Mapping[str, tuple[int, str]] = {
     "server.internal_error": (500, "Internal server error"),
     "server.unavailable": (503, "Service unavailable"),
 }
+_HTTP_STATUS_CODES = {
+    401: "auth.unauthenticated",
+    403: "auth.permission_denied",
+    404: "request.route_not_found",
+    405: "request.method_not_allowed",
+    413: "request.content_too_large",
+    415: "request.unsupported_media_type",
+    429: "rate_limit.exceeded",
+    500: "server.internal_error",
+    503: "server.unavailable",
+}
+_REPLACED_HEADERS = frozenset(
+    {
+        "content-type",
+        "content-length",
+        "content-encoding",
+        "content-digest",
+        "repr-digest",
+        "digest",
+        "content-md5",
+    }
+)
 
 VALIDATION_CODES = frozenset(
     {
@@ -146,6 +172,16 @@ def kernel_problem(code: str, detail: str | None = None, **params: ParamValue) -
     return make_problem(code=code, status=status, title=title, detail=detail, params=params)
 
 
+def http_status_problem(status: int) -> Problem:
+    if code := _HTTP_STATUS_CODES.get(status):
+        return kernel_problem(code)
+    try:
+        title = HTTPStatus(status).phrase
+    except ValueError:
+        title = f"HTTP error {status}"
+    return make_problem(code=f"http.status_{status}", status=status, title=title)
+
+
 def domain_problem(error: DomainError) -> Problem:
     kernel = KERNEL_CODES.get(error.error_code)
     title = kernel[1] if kernel else error.title
@@ -169,13 +205,29 @@ def problem_json(problem: Problem) -> dict[str, Any]:
     return problem.model_dump(mode="json", by_alias=True, exclude_none=True)
 
 
-def problem_response(problem: Problem, headers: Mapping[str, str] | None = None) -> JSONResponse:
-    return JSONResponse(
+def is_problem_media_type(media_type: str) -> bool:
+    return media_type.partition(";")[0].strip().lower() == PROBLEM_JSON
+
+
+def replaces_problem_header(name: str) -> bool:
+    return name.lower() in _REPLACED_HEADERS
+
+
+def problem_response(
+    problem: Problem, headers: Mapping[str, str] | Sequence[tuple[bytes, bytes]] | None = None
+) -> JSONResponse:
+    response = JSONResponse(
         problem_json(problem),
         status_code=problem.status,
         media_type=PROBLEM_JSON,
-        headers=dict(headers or {}),
     )
+    raw_headers = Headers(headers).raw if isinstance(headers, Mapping) else headers
+    response.raw_headers.extend(
+        (name.lower(), value)
+        for name, value in raw_headers or ()
+        if not replaces_problem_header(name.decode("latin-1"))
+    )
+    return response
 
 
 def _json_pointer(location: Sequence[int | str]) -> str:
@@ -228,12 +280,15 @@ async def _on_domain_error(_: Request, error: Exception) -> JSONResponse:
     return problem_response(domain_problem(cast(DomainError, error)))
 
 
-async def _on_http_problem(_: Request, error: Exception) -> JSONResponse:
-    problem = cast(HttpProblem, error)
+def http_problem_response(problem: HttpProblem) -> JSONResponse:
     body = kernel_problem(problem.code, problem.detail)
     if problem.errors is not None:
         body = body.model_copy(update={"errors": problem.errors})
     return problem_response(body, problem.headers)
+
+
+async def _on_http_problem(_: Request, error: Exception) -> JSONResponse:
+    return http_problem_response(cast(HttpProblem, error))
 
 
 async def _on_validation_error(_: Request, error: Exception) -> JSONResponse:
@@ -244,16 +299,11 @@ async def _on_validation_error(_: Request, error: Exception) -> JSONResponse:
     return problem_response(problem)
 
 
-async def _on_starlette_http(_: Request, error: Exception) -> JSONResponse:
+async def _on_starlette_http(request: Request, error: Exception) -> Response:
     http_error = cast(StarletteHTTPException, error)
-    status = http_error.status_code
-    code = {404: "request.route_not_found", 405: "request.method_not_allowed"}.get(status)
-    if code is None:
-        logger.warning("unmapped HTTP exception %s", status)
-        code = "server.internal_error"
-    return problem_response(
-        kernel_problem(code), http_error.headers if status in (404, 405) else None
-    )
+    if 400 <= http_error.status_code < 600:
+        return problem_response(http_status_problem(http_error.status_code), http_error.headers)
+    return await http_exception_handler(request, http_error)
 
 
 async def _on_handler_failed(_: Request, error: Exception) -> JSONResponse:
@@ -261,9 +311,16 @@ async def _on_handler_failed(_: Request, error: Exception) -> JSONResponse:
     return problem_response(kernel_problem("server.internal_error"))
 
 
-def install_problem_handlers(app: FastAPI) -> None:
+async def _on_unexpected(_: Request, error: Exception) -> JSONResponse:
+    logger.error("unhandled HTTP error", exc_info=error)
+    return problem_response(kernel_problem("server.internal_error"))
+
+
+def install_problem_handlers(app: FastAPI, *, handle_unexpected: bool = False) -> None:
     app.add_exception_handler(DomainError, _on_domain_error)
     app.add_exception_handler(HttpProblem, _on_http_problem)
     app.add_exception_handler(RequestValidationError, _on_validation_error)
     app.add_exception_handler(StarletteHTTPException, _on_starlette_http)
     app.add_exception_handler(EventHandlerFailedError, _on_handler_failed)
+    if handle_unexpected and 500 not in app.exception_handlers:
+        app.exception_handlers.setdefault(Exception, _on_unexpected)

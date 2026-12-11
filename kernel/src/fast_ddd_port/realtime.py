@@ -8,6 +8,7 @@ import asyncio
 import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any, cast
 from uuid import UUID
 
@@ -30,6 +31,7 @@ from fast_ddd_adapter.realtime import (
     user_room,
 )
 from fast_ddd_port.auth import JwtVerifier, Principal, ensure_permission
+from fast_ddd_port.problem_asgi import serve_problem_http
 from fast_ddd_port.problems import HttpProblem, kernel_problem, problem_json
 
 logger = logging.getLogger(__name__)
@@ -252,5 +254,6 @@ def mount_realtime(
     server.on("connect", handlers.connect)
     server.on("join", handlers.join)
     server.on("leave", handlers.leave)
-    app.mount(path, socketio.ASGIApp(server, socketio_path=f"{path.lstrip('/')}/socket.io"))
+    endpoint = socketio.ASGIApp(server, socketio_path=f"{path.lstrip('/')}/socket.io")
+    app.mount(path, partial(serve_problem_http, endpoint))
     return RealtimeServer(server=server, manager=manager)

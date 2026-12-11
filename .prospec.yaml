@@ -5,7 +5,7 @@ tech_stack:
   language: python
   package_manager: uv
   test_command: make check
-  test_timeout_ms: 1800000
+  test_timeout_ms: 2700000
 # make check does not read anything under prospec/: the conflict-marker gate
 # (Makefile merge-conflict) and the template snapshot
 # (scripts/check_template.py snapshot_repository) both exclude it.

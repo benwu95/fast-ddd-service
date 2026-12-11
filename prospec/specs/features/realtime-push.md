@@ -1,7 +1,7 @@
 ---
 feature: realtime-push
 status: active
-last_updated: 2026-11-07
+last_updated: 2026-12-11
 story_count: 3
 req_count: 4
 ---
@@ -85,6 +85,7 @@ python-socketio 只隨 `realtime` extra 安裝，未採用的服務不受影響�
 - WHEN 環境未安裝 `realtime` extra，THEN `fast_ddd`、`fast_ddd_adapter`、`fast_ddd_port` 照常 import，import realtime 模組時錯誤訊息指出需要 `fast-ddd-kernel[realtime]`。
 - WHEN `fast_ddd` 的模組 import `socketio`，THEN kernel 的 import contracts 檢查失敗。
 - WHEN client 以 long-polling 連線到掛載的 realtime 路徑，THEN 連線被拒絕；WebSocket 連線可建立。
+- WHEN 掛載的 realtime ASGI app 在 HTTP scope 拒絕路徑、method、origin 或 transport，THEN 保留上游 HTTP status 與協定 headers，使用 REQ-KERNEL-018 的 Problem 格式。成功 HTTP frames、WebSocket close／upgrade 與 Socket.IO ack 維持原有協定。
 
 ---
 
@@ -115,4 +116,5 @@ python-socketio 只隨 `realtime` extra 安裝，未採用的服務不受影響�
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-11 | standardize-http-problem-details | MODIFIED REQ-KERNEL-014 | REQ-KERNEL-014 |
 | 2026-11-07 | add-realtime-push-extra | 新增即時推播 optional extra | US-1, US-2, US-3, REQ-KERNEL-011, REQ-KERNEL-012, REQ-KERNEL-013, REQ-KERNEL-014 |

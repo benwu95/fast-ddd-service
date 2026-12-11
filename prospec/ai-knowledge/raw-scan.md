@@ -146,6 +146,7 @@ example/
               core/
               port/
               template/
+                atomic_parent_child_batch/
                 brownfield_http_policy/
                 brownfield_read_projection/
                 brownfield_redis_cache/
@@ -190,6 +191,7 @@ example/
     port/
     runtime/
     template/
+      atomic_parent_child_batch/
       brownfield/
         schema/
         seed/
@@ -268,6 +270,7 @@ template/
               core/
               port/
               template/
+                atomic_parent_child_batch/
                 brownfield_http_policy/
                 brownfield_read_projection/
                 brownfield_redis_cache/
@@ -312,9 +315,9 @@ template/
 
 - `.agents/` — 66 files: `.md`
 - `.claude/` — 66 files: `.md`
-- `prospec/` — 61 files: `.md`, `.yaml`, `(no extension)`
-- `example/.agents/skills/fast-ddd/references/recipes/` — 15 files: `.md`
-- `template/.agents/skills/fast-ddd/references/recipes/` — 15 files: `.md`
+- `prospec/` — 62 files: `.md`, `.yaml`, `(no extension)`
+- `example/.agents/skills/fast-ddd/references/recipes/` — 16 files: `.md`
+- `template/.agents/skills/fast-ddd/references/recipes/` — 16 files: `.md`
 - `example/.agents/skills/fast-ddd/references/workflows/` — 7 files: `.md`
 - `template/.agents/skills/fast-ddd/references/workflows/` — 7 files: `.md`
 - `example/.agents/skills/fast-ddd/references/rules/` — 5 files: `.md`
@@ -332,5 +335,5 @@ template/
 
 | Metric | Value |
 |--------|-------|
-| Total files | 791 |
+| Total files | 807 |
 | Directory Tree depth | 10 |

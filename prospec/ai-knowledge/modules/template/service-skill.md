@@ -19,6 +19,7 @@
 | `example/tests/template/brownfield_http_policy/` | 接管 HTTP policy 的 ASGI 契約驗收，為 recipe Python 檔的 canonical 來源 |
 | `example/tests/template/brownfield_read_projection/` | 既有 schema scalar／DTO 投影、SQL／`EXPLAIN ANALYZE` 診斷與 A/A + A/B 基準套件的 canonical 來源 |
 | `example/tests/template/brownfield_redis_cache/` | Redis 混合版本驗收來源 |
+| `example/tests/template/atomic_parent_child_batch/` | 父子批次的 PostgreSQL／Redis 驗收來源 |
 | `example/tests/template/brownfield_transaction_side_effects/` | 交易副作用接管驗收 |
 | `example/tests/template/brownfield_write_verification/` | 原 Alembic revision、asyncpg 寫入與兩版 writer 鎖配對驗證的 canonical 來源 |
 | `example/tests/template/write_function_rollout/` | PostgreSQL 寫入函式接管驗收 |
@@ -36,7 +37,7 @@
 
 ## Modification Guide
 
-1. 改服務 skill → `template/.agents/skills/` → `make template-references`（同步副本、recopy example、ownership）→ `test_service_skill_contract.py` 的結構與引用檢查；symlink 由 `_preserve_symlinks` 保留。answers 的 `_commit` 變動不提交。
+1. 改服務 skill → `make template-references` 同步副本與 ownership → `test_service_skill_contract.py`。保留 symlink 與原 answers 的 `_commit`。
 2. 改 recipe → 只引用參考副本或該 recipe 自身 diff 定義的測試名稱，kernel 呼叫寫出所屬模組；改 `.importlinter` 時同步 `app-lib.md` 的 diff；改 `alembic.ini`、`alembic/env.py`、`ruff.toml`、`.pre-commit-config.yaml`、`models.py` 或 `tests/runtime/` 時重產 `brownfield-migration.md` 的 diff；改 `app/wiring.py`、`models.py`、`tests/conftest.py`、`tests/support.py` 或 kernel 的 auth／commands API 時重產 `legacy-identity.md` 的 diff。
 3. 接管 HTTP policy 時先保存服務擁有者核准的格式。改 `brownfield_http_policy/` fixture 後同步參考副本，分別比對固定 OpenAPI 與 wire。
 4. 改 read projection 範例 → `example/tests/template/brownfield_read_projection/` → `make template-references` 同步兩份副本 → 以 `postgres:18` 驗證 SQL `NULL`／JSON `null`、快照隔離、`EXPLAIN ANALYZE` 與無探針 A/A + A/B，並在隔離生成服務以 `-c pytest.ini` 重跑。

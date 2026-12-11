@@ -7,6 +7,7 @@ Placeholders as in `references/workflows/batch-operation.md`. Add these only whe
 - The user asks to create, update, delete, or run another existing domain command on many aggregates in one request: batch-create, batch-update, batch-delete, batch-`<command>` (design §9.2 lists the first three as recipes).
 - The single operation must exist first (create and delete come with the aggregate; a domain command comes from `references/workflows/domain-command.md`). The batch reuses its permission.
 - Every form keeps the batch-void contract: `{"items": [...]}` with at most `MAX_BATCH_ITEMS` (100) items, one locked load or one insert, one flush, partial success reported as 207, and the fallback to one unit of work per item on an unexpected failure (design §8.2, §9.4).
+- Use `references/recipes/atomic-parent-child-batch.md` when a common parent represents the whole response and every child and result row must commit together. That recipe gives the group its own size limit, replay rules and PostgreSQL rollback acceptance.
 
 ## Files to change
 

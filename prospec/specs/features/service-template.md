@@ -3,7 +3,7 @@ feature: service-template
 status: active
 last_updated: 2026-12-11
 story_count: 12
-req_count: 28
+req_count: 29
 ---
 
 # service-template
@@ -236,10 +236,10 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 ### US-10: 依 recipe 加入非預設功能 [P0]
 
-作為在服務 repo 中以 agent 開發的後端開發者，我要在需要 export、其他批次操作、archive 快照、operation history、批次 event handler、即時推播、跨 bounded context 的共用程式碼、接管既有 PostgreSQL schema 與 Alembic 歷史、獨立部署 HTTP／PostgreSQL API、保留 legacy 資料表的字串 ID、composite key、字串 tenant claim 與 epoch-second 時間、接管既有 FastAPI 服務的 HTTP policy，以 service-owned read projection 接管既有 schema 查詢與效能量測，分階段接管 PostgreSQL 寫入函式、混合部署時接管既有 Redis cache，或保留既有交易的外部副作用，由 `fast-ddd` 依 recipe 加入，以便這些功能只在要求時出現，並沿用 kernel 實際提供的 API 與必要測試。
+作為在服務 repo 中以 agent 開發的後端開發者，我要在需要 export、其他批次操作、archive 快照、operation history、批次 event handler、即時推播、跨 bounded context 的共用程式碼、接管既有 PostgreSQL schema 與 Alembic 歷史、獨立部署 HTTP／PostgreSQL API、保留 legacy 資料表的字串 ID、composite key、字串 tenant claim 與 epoch-second 時間、接管既有 FastAPI 服務的 HTTP policy，以 service-owned read projection 接管既有 schema 查詢與效能量測，分階段接管 PostgreSQL 寫入函式、混合部署時接管既有 Redis cache，保留既有交易的外部副作用，或原子建立共同父項與其子項，由 `fast-ddd` 依 recipe 加入，以便這些功能只在要求時出現，並沿用 kernel 實際提供的 API 與必要測試。
 
 **Acceptance Scenarios:**
-- WHEN 檢視 `fast-ddd`，THEN SKILL.md 的 Recipes 表列出十五份 recipe，每份寫明採用時機、修改範圍、步驟與必要測試，並註明只在使用者要求時採用。
+- WHEN 檢視 `fast-ddd`，THEN SKILL.md 的 Recipes 表所列的每份 recipe 都寫明採用時機、修改範圍、步驟與必要測試，並註明只在使用者要求時採用。
 - WHEN 檢查 recipe 引用的 kernel 名稱與關鍵字參數，THEN 都能在 kernel 解析。
 - WHEN 依 export recipe 匯出，THEN 匯出筆數有上限，超過時以 422 拒絕整個請求。
 - WHEN 框架 CI 在產生的服務套用 `app/lib` recipe，THEN 服務的 `make check` 通過；未套用 contract 變更時失敗。
@@ -251,6 +251,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 框架或隔離生成服務執行 PostgreSQL 寫入函式接管套件，THEN 可重跑角色權限、revision 往返、雙向混寫、statement snapshot 與交易回滾驗收。
 - WHEN 框架或隔離生成服務執行 Redis cache 接管套件，THEN 可重跑雙向交錯讀寫、提交後失效、tenant scope、HTTP 錯誤與 rollback 驗收。
 - WHEN 框架或隔離生成服務執行交易副作用接管套件，THEN 可重跑 SAVEPOINT 與交易回復、提交後錯誤與取消、通知續行與中止，以及資料可見性與連線歸還驗收。
+- WHEN 框架或隔離生成服務執行父子項原子批次套件，THEN 可重跑整組提交與復原、雙連線同鍵重試、Redis 標記及提交後通知驗收。
 
 #### REQ-TEMPLATE-013: skill 的非預設功能 recipe
 服務內的 `fast-ddd` 以 recipe 提供非預設功能的做法，使用者要求時才加入服務。
@@ -262,7 +263,8 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 使用者要求讓舊版直接寫表與新版 PostgreSQL 寫入函式共存，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-026 的接管 recipe。
 - WHEN 使用者要求混合部署時接管既有 Redis cache，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-027 的接管 recipe。
 - WHEN 使用者要求接管既有交易的外部副作用，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-028 的接管 recipe。
-- WHEN 檢查 recipe，THEN Recipes 表所列的十五份 recipe 都有採用時機、修改範圍、步驟與必要測試，引用的路徑、測試名稱、kernel 名稱與關鍵字參數都存在。
+- WHEN 使用者要求同一交易建立共同父項及其子項，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-029 的對應 recipe。
+- WHEN 檢查 recipe，THEN Recipes 表所列的每份 recipe 都有採用時機、修改範圍、步驟與必要測試，引用的路徑、測試名稱、kernel 名稱與關鍵字參數都存在。
 - WHEN 依 export recipe 匯出，THEN 匯出筆數有上限，超過時整個請求以 422 拒絕且不截斷，試算表中的字串一律寫成文字而非公式。
 
 ---
@@ -357,6 +359,15 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 ---
 
+#### REQ-TEMPLATE-029: 可重跑的父子項原子批次建立 recipe
+生成服務的 fast-ddd skill 提供 opt-in recipe 與 PostgreSQL／Redis 驗收。以一次最外層 `execute()` 提交父項、子項與結果列，回傳單一父項。
+- WHEN 以合法批次執行，THEN 整組的父項、子項與結果列在提交前無法由獨立連線讀取，提交後同時可見，通知觀測到已提交資料。Recipe 明訂批次上限、寫入順序與固定 RETURNING 欄位。
+- WHEN PostgreSQL 在最後一筆 DML 或驗證 deferred constraint 的提交階段失敗，THEN 全部寫入復原且不通知，Redis 先寫的短效標記獨立保留，後續同鍵 retry 由 PostgreSQL 判定並可完成。
+- WHEN 同一組織及 request key 的兩個交易並行，THEN 等候者在鎖釋放後依已提交的回應完成同內容的 replay 或回報內容衝突，或在持鎖者 rollback 後完成建立；同一次建立只排程一次通知。
+- WHEN 選擇共同父項或逐項獨立批次，THEN recipes 互相引用並各自列出上限、回應、失敗範圍及驗收方式。共同父項回傳單一父項且失敗復原整組。獨立項目保留既有逐項回應、整批非預期失敗的 fallback 與 `MAX_BATCH_ITEMS` 限制，適用條件依 REQ-KERNEL-003。框架和隔離生成服務都能重跑原子批次套件。
+
+---
+
 ### US-11: 驗證既有服務的角色建置 [P0]
 
 作為接管 Python 服務的維運開發者，我要以可重跑的範例檢查相依、建置來源與各角色的映像，以便在部署前發現解析、安裝及啟動差異。
@@ -440,6 +451,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-11 | add-atomic-parent-child-batch | ADDED REQ-TEMPLATE-029; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-029, REQ-TEMPLATE-013 |
 | 2026-12-11 | add-brownfield-transaction-side-effects | ADDED REQ-TEMPLATE-028; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-028, REQ-TEMPLATE-013 |
 | 2026-12-11 | standardize-http-problem-details | MODIFIED REQ-TEMPLATE-019 | REQ-TEMPLATE-019 |
 | 2026-12-11 | add-brownfield-redis-cache-recipe | ADDED REQ-TEMPLATE-027; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-027, REQ-TEMPLATE-013 |

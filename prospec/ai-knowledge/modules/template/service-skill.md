@@ -19,6 +19,7 @@
 | `example/tests/template/brownfield_http_policy/` | 接管 HTTP policy 的 ASGI 契約驗收，為 recipe Python 檔的 canonical 來源 |
 | `example/tests/template/brownfield_read_projection/` | 既有 schema scalar／DTO 投影、SQL／`EXPLAIN ANALYZE` 診斷與 A/A + A/B 基準套件的 canonical 來源 |
 | `example/tests/template/brownfield_write_verification/` | 原 Alembic revision、asyncpg 寫入與兩版 writer 鎖配對驗證的 canonical 來源 |
+| `example/tests/template/write_function_rollout/` | PostgreSQL 寫入函式接管驗收 |
 | `example/tests/template/test_kernel_version_check.py` | 版本檢查腳本的行為與 `make` 介面 |
 
 ## Public API

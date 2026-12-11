@@ -41,6 +41,7 @@ REFERENCE_SOURCES = (
     "tests/support.py",
     "tests/template/brownfield_http_policy",
     "tests/template/brownfield_read_projection",
+    "tests/template/brownfield_write_verification",
     "tests/test_error_catalog.py",
 )
 

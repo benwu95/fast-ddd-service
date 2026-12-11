@@ -148,6 +148,8 @@ example/
               template/
                 brownfield_http_policy/
                 brownfield_read_projection/
+                brownfield_write_verification/
+                  migrations/
           recipes/
           rules/
           workflows/
@@ -189,6 +191,9 @@ example/
         seed/
       brownfield_http_policy/
       brownfield_read_projection/
+      brownfield_write_verification/
+        migrations/
+          versions/
     typing_contracts/
 kernel/
   src/
@@ -256,6 +261,8 @@ template/
               template/
                 brownfield_http_policy/
                 brownfield_read_projection/
+                brownfield_write_verification/
+                  migrations/
           recipes/
           rules/
           workflows/
@@ -292,7 +299,7 @@ template/
 
 - `.agents/` — 66 files: `.md`
 - `.claude/` — 66 files: `.md`
-- `prospec/` — 56 files: `.md`, `.yaml`, `(no extension)`
+- `prospec/` — 57 files: `.md`, `.yaml`, `(no extension)`
 - `example/.agents/skills/fast-ddd/references/recipes/` — 12 files: `.md`
 - `template/.agents/skills/fast-ddd/references/recipes/` — 12 files: `.md`
 - `example/.agents/skills/fast-ddd/references/workflows/` — 7 files: `.md`
@@ -312,5 +319,5 @@ template/
 
 | Metric | Value |
 |--------|-------|
-| Total files | 689 |
+| Total files | 719 |
 | Directory Tree depth | 10 |

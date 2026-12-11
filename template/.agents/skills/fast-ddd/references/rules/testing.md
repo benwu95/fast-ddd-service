@@ -17,6 +17,8 @@ Source: design §8.3 and §13. `make check` runs `kernel-version`, `lockcheck`, 
 
 A batch use case also needs a round-trip test: N=1 and N=50 send the same number of statements, measured with `count_statements(engine)` from `fast_ddd_adapter.testing`. See `test_batch_void_round_trips_do_not_grow_with_the_batch` in `references/example/tests/adapter/test_invoice_controller.py`. The condition holds only when the related event handlers do no database I/O, or receive each dispatch's events as one list (`references/recipes/batch-event-handler.md`).
 
+For a repository that writes to an existing PostgreSQL schema, use the [`references/postgresql-write-verification.md`](../postgresql-write-verification.md) to exercise the legacy migration, real asyncpg binds, scoped mutations, and concurrent transactions.
+
 Place tests by layer like the reference: `tests/core/`, `tests/adapter/`, `tests/port/`, each with an `__init__.py` (the template ships only `tests/__init__.py` and `tests/runtime/`).
 
 ## Test infrastructure

@@ -149,6 +149,7 @@ example/
                 brownfield_http_policy/
                 brownfield_read_projection/
                 brownfield_redis_cache/
+                brownfield_transaction_side_effects/
                 brownfield_write_verification/
                   migrations/
                 write_function_rollout/
@@ -195,6 +196,7 @@ example/
       brownfield_http_policy/
       brownfield_read_projection/
       brownfield_redis_cache/
+      brownfield_transaction_side_effects/
       brownfield_write_verification/
         migrations/
           versions/
@@ -269,6 +271,7 @@ template/
                 brownfield_http_policy/
                 brownfield_read_projection/
                 brownfield_redis_cache/
+                brownfield_transaction_side_effects/
                 brownfield_write_verification/
                   migrations/
                 write_function_rollout/
@@ -309,9 +312,9 @@ template/
 
 - `.agents/` — 66 files: `.md`
 - `.claude/` — 66 files: `.md`
-- `prospec/` — 60 files: `.md`, `.yaml`, `(no extension)`
-- `example/.agents/skills/fast-ddd/references/recipes/` — 14 files: `.md`
-- `template/.agents/skills/fast-ddd/references/recipes/` — 14 files: `.md`
+- `prospec/` — 61 files: `.md`, `.yaml`, `(no extension)`
+- `example/.agents/skills/fast-ddd/references/recipes/` — 15 files: `.md`
+- `template/.agents/skills/fast-ddd/references/recipes/` — 15 files: `.md`
 - `example/.agents/skills/fast-ddd/references/workflows/` — 7 files: `.md`
 - `template/.agents/skills/fast-ddd/references/workflows/` — 7 files: `.md`
 - `example/.agents/skills/fast-ddd/references/rules/` — 5 files: `.md`
@@ -329,5 +332,5 @@ template/
 
 | Metric | Value |
 |--------|-------|
-| Total files | 778 |
+| Total files | 791 |
 | Directory Tree depth | 10 |

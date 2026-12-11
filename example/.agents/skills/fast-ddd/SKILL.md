@@ -58,6 +58,7 @@ Recipes add features that no workflow generates by default. Use one only when th
 | Keep a table's legacy identity: string ids or a composite key, a string tenant claim and epoch-second times | `references/recipes/legacy-identity.md` |
 | Preserve an existing FastAPI service's CORS, auth order, request body and response contract while adopting kernel transactions and telemetry | `references/recipes/brownfield-http-policy.md` |
 | Read tailored service-owned scalar/DTO projections from a brownfield PostgreSQL schema while preserving contracts and verifying plans and benchmarks | `references/recipes/brownfield-read-projection.md` |
+| Stage a service-owned PostgreSQL write function while legacy and new writers coexist | `references/recipes/staged-postgresql-write-functions.md` |
 
 ## Rules
 

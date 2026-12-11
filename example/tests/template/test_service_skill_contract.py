@@ -37,6 +37,7 @@ RECIPES = (
     "legacy-identity",
     "brownfield-http-policy",
     "brownfield-read-projection",
+    "staged-postgresql-write-functions",
 )
 RECIPE_SECTIONS = ("When to use", "Files to change", "Steps", "Required tests")
 RECIPE_KERNEL_APIS = {
@@ -56,6 +57,7 @@ RECIPE_KERNEL_APIS = {
         "session_provider_scope",
         "unit_of_work_context",
     ),
+    "staged-postgresql-write-functions": ("current_session_provider", "execute"),
     "legacy-identity": ("execute", "register_constraint_error", "current_principal"),
     "batch-event-handler": ("subscribe_batch", "apply_event_batch"),
     "realtime-push": (

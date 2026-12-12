@@ -5,12 +5,12 @@ Add this only when the user asks for a service that takes over a PostgreSQL data
 ## When to use
 
 - The service replaces or absorbs a system whose database is in production and whose schema history is a chain of Alembic revisions (the schema path). The service keeps that history, its version table and its data, and continues with its own revisions.
-- The unit of takeover is a PostgreSQL schema: the service takes over a set of schemas (the takeover schemas) and becomes the only tool that migrates them. The legacy system's other Alembic paths, such as seed data, keep their own version tables and objects in schemas the service does not take over.
+- In the dedicated-schema example the unit of takeover is a PostgreSQL schema: the service takes over a set of schemas (the takeover schemas) and becomes the only tool that migrates them. The legacy system's other Alembic paths, such as seed data, keep their own version tables and objects in schemas the service does not take over.
 - Not for a database without Alembic history, not for copying data into a new database (a data migration), and not when a database already recorded the template baseline `service_0000`.
 
 Use it only when all four premises hold; if one does not, the recipe does not apply.
 
-1. **The takeover schemas are exactly the schema path's.** They include every schema the schema path creates objects in, and hold only its objects: no other path of the legacy system creates objects in them. Check: list the schemas each Alembic path writes to in step 1; the migration tests then compare the deployed export with a rebuild from the legacy revisions, so an object another path created in a takeover schema shows up as a difference.
+1. **Every object has one verified path.** Include every schema the target path writes to. In the dedicated example those schemas hold only that path's objects. For multiple paths in one schema use the Shared schema variant below. Check: inventory each path in step 1 and compare the full deployed export against a replay of all paths in scope.
 2. **The takeover schemas depend on no other schema.** No foreign key, column type, default, view or function body in them refers to a schema outside the set. Check: review the inventory of step 1; the common forms (foreign keys, types, views) also make the rebuild on an empty database fail.
 3. **Nothing in the connection's default schema collides with the kernel.** The kernel's migrations create their tables and functions in the default schema (`public` unless the role's `search_path` says otherwise). When the takeover schemas include the default schema, no legacy object may have one of their names (the revisions in `fast_ddd_adapter.migrations.versions`). Check: `SHOW search_path` and the names in step 1; a collision makes `upgrade heads` fail in step 8.
 4. **The original export and the tests use the same PostgreSQL major version.** pg_dump prints PostgreSQL's own catalog, whose output changes between major versions, so nothing is normalized. Check: the migration tests compare the major version in the export's header with the test server's.
@@ -48,6 +48,35 @@ Use it only when all four premises hold; if one does not, the recipe does not ap
 6. **Register models in stages.** Declare models only for the tables the service takes over now, each with its schema as `{"schema": ...}` in `__table_args__` (none for a table in the default schema, which Alembic reflects as no schema, like the kernel's tables) and every name the database uses (constraints, indexes, sequences), with the column types, nullability and defaults it has; the Comparison boundaries below say how to write each case. `include_name` in `alembic/env.py` reflects only the default schema and the takeover schemas, and only the tables on `Base.metadata`, by schema-qualified name; every other table, such as a legacy table not taken over yet or a version table, is skipped before reflection and never proposed for dropping. A model can only reference tables that are models too (SQLAlchemy raises `NoReferencedTableError` otherwise), so take over a table together with the tables its foreign keys reference.
 7. **Export the original schema.** From a copy of production at the takeover point, run pg_dump of the same major version with the options `tests/runtime/schema_dump.py` prints (its docstring shows the command) into `tests/runtime/legacy_schema.sql`, commit the file unchanged, and set the PostgreSQL image in `tests/runtime/conftest.py` to that major version. Export every other deployed environment the same way and compare it with `uv run --frozen python -m tests.runtime.schema_dump tests/runtime/legacy_schema.sql <export>`; a difference is resolved on the legacy side before the takeover, never by a service revision. Never regenerate the committed file from the service's migrations and never edit it.
 8. **Check, then take over.** Run `make check`. Then, against a copy of a deployed database, run `uv run --frozen fast-ddd-alembic upgrade heads` and `uv run --frozen fast-ddd-alembic check`, and confirm that the rows are unchanged, that the legacy version table holds the service and kernel heads, and that no other version table appeared. Take over each environment the same way, then stop running the legacy repository's migrations for the schema path; the other paths keep running.
+
+## Shared schema
+
+Use this variant when several independent Alembic paths write to the same schema. Take over one path. Keep the entire schema as the unit of comparison. Follow steps 1–7 with the inventory and rebuild below. Replace the direct commands in step 8 with the guarded run below.
+
+### Ownership and prerequisites
+
+- Record **every** path, dedicated login, version table, head, immutable revision hashes, objects (including unmodeled objects), dependencies and grants. Reconcile the inventory with an independent replay under those logins and the original, read-only deployment export. An object's path must agree with both its creating history and its owner. Reject unknown objects, conflicting claims, a shared owner or a model for a peer or version table. A name prefix or an Alembic version row alone proves no ownership.
+- Preserve dependencies within a path, including its own sequences, constraints and foreign keys. Reject cross-path dependencies in either direction, including triggers, functions, grants and data writes. Review the SQL and Python revisions and catalog dependencies before running them. In particular the original example's seed revision writes to `ticket.ticket_type` and is unsuitable here. The shared fixture seeds that table on the main path.
+- Use trusted, reviewed, transactional revisions under separate non-owner logins for the database and shared schema. Each login owns its own objects only. Verify effective privileges, role memberships, default privileges and search paths. No superuser, role switching, elevated functions or peer writes. Do not rely on table permissions to contain arbitrary code, cascading dependencies or changes outside the transaction. Stop if any prerequisite cannot be proven. Freeze writes, schema changes and role changes across all paths from export through verification.
+
+### Rebuild and guarded run
+
+1. Keep the original export in step 7. In an empty scratch database provision the same schemas and roles. Replay the primary history to its takeover point, then each independent path to its recorded head with its own configuration. Retain their original version tables. Compare all version rows and the full `pg_dump` using the worked example's options. Repeat the dump with owner and privilege output enabled. Reconcile both against the deployment, using the same tool version and roles. Never remove peer objects from either comparison.
+2. In this example the three version tables are `public.legacy_schema_version`, `public.seed_version` and `public.process_version`. Provision `ticket` for the primary login before replay. It creates `billing`, and all paths create objects in `public`. The fixture overrides `version_table_schema` on the service Config so the dedicated-schema example can still run. In an adopting service set it in `alembic.ini` and adapt the empty-database setup and the original-schema rebuild test to replay all paths before comparing the export. Keep peer revisions out of service version locations.
+3. Rehearse on a copy first. Save the independent inventory at each permitted source and destination state. Before **each** upgrade, autogenerate check or downgrade, run the checks in `_checked` against the appropriate source inventory. Use a read-only inventory connection and hand only the restricted service Config to Alembic. The example uses the disposable container's admin connection for inspection. Raw CLI calls bypass this preflight. Reflect only registered target models. Review generated SQL for ownership and dependencies.
+4. Upgrade to `heads`. Confirm the target holds the service and kernel heads. Compare the destination inventory and all existing rows and table OIDs. Check the peer versions and data after every step, including refusal. Across databases compare structure, versions and fixture data, never OIDs. Downgrade only to the takeover point (the kernel stays at its head), then upgrade again. Test the legacy floor only on a disposable copy. Do not stamp, disable the guard or use autocommit. On any discrepancy halt and reconcile the actual state before retrying.
+
+### Reproduce on a disposable service
+
+Use a fresh copy of the worked example with its patch and original revisions. The sample histories are in `references/example/tests/template/brownfield/`. To prepare step 4 for this example, copy only that directory's `schema/*.py` to `alembic/versions/legacy/`. The shared tests use a new PostgreSQL 16 container, including test-only logins and scratch databases. Never point these helpers at a deployed database.
+
+```sh
+cp -R .agents/skills/fast-ddd/references/example/tests/template/brownfield tests/runtime/brownfield
+uv run --frozen pyright --project pyrightconfig.json tests/runtime/brownfield
+uv run --frozen python -m pytest -q tests/runtime/brownfield/shared_cases.py
+```
+
+Run this file explicitly alongside the original migration suite. `shared_cases.py` compares the original environment to a service rebuild, exercises the floor and rejects catalog drift, conflicting models, owner, ACL, role and version changes. Injected operations after the service's column change attempt peer DDL, data writes and version changes. PostgreSQL must refuse the operation and the entire migration must roll back.
 
 ## Comparison boundaries
 
@@ -99,7 +128,7 @@ index e6e749a..3502399 100644
 
  [loggers]
 diff --git a/alembic/env.py b/alembic/env.py
-index 39555d4..20ef63d 100644
+index 39555d4..76bd7da 100644
 --- a/alembic/env.py
 +++ b/alembic/env.py
 @@ -4,9 +4,10 @@ import os
@@ -171,7 +200,22 @@ index 39555d4..20ef63d 100644
          render_item=render_item,
      )
      with context.begin_transaction():
-@@ -48,6 +87,10 @@ if context.is_offline_mode():
+@@ -37,8 +76,10 @@ def run_migrations(connection: Connection) -> None:
+ async def run_online() -> None:
+     engine = create_async_engine(database_url())
+-    async with engine.connect() as connection:
+-        await connection.run_sync(run_migrations)
+-        await connection.commit()
+-    await engine.dispose()
++    try:
++        async with engine.connect() as connection:
++            await connection.run_sync(run_migrations)
++            await connection.commit()
++    finally:
++        await engine.dispose()
+
+
+@@ -48,6 +89,10 @@ if context.is_offline_mode():
          target_metadata=Base.metadata,
          literal_binds=True,
          include_object=include_object,

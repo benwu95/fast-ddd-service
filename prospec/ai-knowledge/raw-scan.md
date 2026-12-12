@@ -148,6 +148,11 @@ example/
               port/
               template/
                 atomic_parent_child_batch/
+                brownfield/
+                  schema/
+                  seed/
+                  shared_process/
+                  shared_seed/
                 brownfield_http_policy/
                 brownfield_prometheus/
                 brownfield_read_projection/
@@ -201,6 +206,8 @@ example/
       brownfield/
         schema/
         seed/
+        shared_process/
+        shared_seed/
       brownfield_http_policy/
       brownfield_prometheus/
       brownfield_read_projection/
@@ -282,6 +289,11 @@ template/
               port/
               template/
                 atomic_parent_child_batch/
+                brownfield/
+                  schema/
+                  seed/
+                  shared_process/
+                  shared_seed/
                 brownfield_http_policy/
                 brownfield_prometheus/
                 brownfield_read_projection/
@@ -329,7 +341,7 @@ template/
 > non-source ancestor, and both lists are ordered by file volume — a cap keeps the biggest, not the
 > alphabetically first.
 
-- `prospec/` — 73 files: `.md`, `.yaml`, `(no extension)`
+- `prospec/` — 74 files: `.md`, `.yaml`, `(no extension)`
 - `.agents/` — 66 files: `.md`
 - `.claude/` — 66 files: `.md`
 - `example/.agents/skills/fast-ddd/references/recipes/` — 21 files: `.md`
@@ -351,5 +363,5 @@ template/
 
 | Metric | Value |
 |--------|-------|
-| Total files | 952 |
+| Total files | 972 |
 | Directory Tree depth | 10 |

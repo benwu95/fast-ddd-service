@@ -5,6 +5,8 @@ import pytest
 import yaml
 from copier import run_copy
 
+from tests.template.support import KERNEL_TAG
+
 KERNEL_REV = "1234567890abcdef1234567890abcdef12345678"
 
 
@@ -50,7 +52,7 @@ def test_git_revision_is_used_only_when_supplied(
     kernel = tomllib.loads((destination / "pyproject.toml").read_text())["tool"]["uv"]["sources"][
         "fast-ddd-kernel"
     ]
-    expected_ref = {"rev": KERNEL_REV} if revision else {"tag": "v0.1.0"}
+    expected_ref = {"rev": KERNEL_REV} if revision else {"tag": KERNEL_TAG}
     assert kernel == {
         "git": "https://github.com/benwu95/fast-ddd-service",
         "subdirectory": "kernel",

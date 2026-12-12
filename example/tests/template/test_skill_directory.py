@@ -3,9 +3,8 @@ from pathlib import Path
 
 from copier import run_copy
 
-from tests.template.support import git
+from tests.template.support import KERNEL_TAG, git
 from tests.template.update_support import (
-    OLD_REVISION,
     commit,
     publish_revision,
     replace_once,
@@ -59,7 +58,7 @@ def test_update_keeps_the_link_and_merges_the_skill(
 ) -> None:
     source = clone(template_repository, tmp_path)
     service = tmp_path / "service"
-    copy_service(source, service, OLD_REVISION)
+    copy_service(source, service, KERNEL_TAG)
     skill = service / SKILL
     skill.write_text(skill.read_text() + "\nLocal service note.\n")
     commit(service)

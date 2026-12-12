@@ -23,7 +23,7 @@ from tests.template.runtime_support import (
     runtime_environment,
     wait_health,
 )
-from tests.template.support import PYTHON_VERSION, git, run
+from tests.template.support import KERNEL_TAG, KERNEL_VERSION, PYTHON_VERSION, git, run
 
 
 def test_kernel_git_origin_is_reachable_outside_the_host_loopback(kernel_git_url: str) -> None:
@@ -122,10 +122,10 @@ print(json.dumps({'python': list(sys.version_info[:3]),
         )
         result = json.loads(installed.stdout)
         assert result["python"] == [int(part) for part in PYTHON_VERSION.split(".")]
-        assert result["version"] == "0.1.0"
+        assert result["version"] == KERNEL_VERSION
         assert result["direct"]["url"] == kernel_git_url
         assert result["direct"]["vcs_info"]["commit_id"] == git(
-            template_repository, "rev-parse", "v0.1.0"
+            template_repository, "rev-parse", KERNEL_TAG
         )
         yield image
     finally:

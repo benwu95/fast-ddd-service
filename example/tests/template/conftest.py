@@ -14,7 +14,15 @@ from testcontainers.core.network import Network
 from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 
 from tests.template.runtime_support import RuntimeInfrastructure
-from tests.template.support import PYTHON_VERSION, ROOT, git, run, serve_git, snapshot_repository
+from tests.template.support import (
+    KERNEL_TAG,
+    PYTHON_VERSION,
+    ROOT,
+    git,
+    run,
+    serve_git,
+    snapshot_repository,
+)
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -36,7 +44,7 @@ def disable_git_auto_maintenance() -> Generator[None]:
 @pytest.fixture(scope="session")
 def template_repository(tmp_path_factory: pytest.TempPathFactory) -> Path:
     source = snapshot_repository(ROOT, tmp_path_factory.mktemp("template") / "source")
-    git(source, "tag", "v0.1.0")
+    git(source, "tag", KERNEL_TAG)
     return source
 
 

@@ -1,6 +1,7 @@
 import os
 import shutil
 import subprocess
+import tomllib
 from collections.abc import Generator
 from contextlib import contextmanager
 from functools import partial
@@ -13,6 +14,10 @@ from scripts.check_template import snapshot_repository as snapshot_repository
 
 ROOT = Path(__file__).resolve().parents[3]
 PYTHON_VERSION = "3.13.12"
+KERNEL_VERSION: str = tomllib.loads((ROOT / "kernel/pyproject.toml").read_text())["project"][
+    "version"
+]
+KERNEL_TAG = f"v{KERNEL_VERSION}"
 
 
 def isolated_environment(**values: str) -> dict[str, str]:

@@ -9,7 +9,15 @@ import pytest
 import yaml
 from copier import run_copy
 
-from tests.template.support import PYTHON_VERSION, ROOT, git, run, serve_git
+from tests.template.support import (
+    KERNEL_TAG,
+    KERNEL_VERSION,
+    PYTHON_VERSION,
+    ROOT,
+    git,
+    run,
+    serve_git,
+)
 
 
 @pytest.mark.parametrize("source", ["git", "path", "workspace"])
@@ -27,7 +35,7 @@ def test_generated_project_declares_its_kernel_source(
     assert project["project"]["name"] == "orders-service"
     dependency = project["tool"]["uv"]["sources"]["fast-ddd-kernel"]
     if source == "git":
-        assert dependency["tag"] == "v0.1.0"
+        assert dependency["tag"] == KERNEL_TAG
         assert dependency["subdirectory"] == "kernel"
     elif source == "path":
         assert dependency == {"path": "../kernel"}
@@ -83,7 +91,7 @@ def test_git_pin_locks_and_installs_the_requested_commit(
 ) -> None:
     source = tmp_path / "source"
     git(tmp_path, "clone", str(template_repository), str(source))
-    release = git(source, "rev-parse", "v0.1.0^{commit}")
+    release = git(source, "rev-parse", f"{KERNEL_TAG}^{{commit}}")
     module = source / "kernel/src/fast_ddd/__init__.py"
     module.write_text(module.read_text() + '\nPIN_FIXTURE = "pinned commit"\n')
     git(source, "add", str(module))
@@ -98,7 +106,7 @@ def test_git_pin_locks_and_installs_the_requested_commit(
     pinned = tmp_path / "pinned"
     with serve_git(source, tmp_path / "http") as url:
         for service, data, ref_field, ref_value, expected_commit in (
-            (tagged, {}, "tag", "v0.1.0", release),
+            (tagged, {}, "tag", KERNEL_TAG, release),
             (pinned, {"kernel_git_rev": revision}, "rev", revision, revision),
         ):
             run_copy(
@@ -122,7 +130,7 @@ def test_git_pin_locks_and_installs_the_requested_commit(
             (kernel,) = (
                 package for package in lock["package"] if package["name"] == "fast-ddd-kernel"
             )
-            assert kernel["version"] == "0.1.0"
+            assert kernel["version"] == KERNEL_VERSION
             locked_url: object = kernel["source"]["git"]
             assert isinstance(locked_url, str)
             assert urlsplit(locked_url).fragment == expected_commit
@@ -181,12 +189,12 @@ print(json.dumps({'prefix': sys.prefix, 'version': kernel.version, 'direct': dir
     )
     installed = json.loads(result.stdout)
     assert Path(installed["prefix"]) == service / ".venv"
-    assert installed["version"] == "0.1.0"
+    assert installed["version"] == KERNEL_VERSION
     assert installed["python"] == [int(part) for part in PYTHON_VERSION.split(".")]
     project = tomllib.loads((service / "pyproject.toml").read_text())
     source = project["tool"]["uv"]["sources"]["fast-ddd-kernel"]
     if "git" in source:
-        assert installed["direct"]["vcs_info"]["requested_revision"] == "v0.1.0"
+        assert installed["direct"]["vcs_info"]["requested_revision"] == KERNEL_TAG
     else:
         assert installed["direct"]["url"] == Path(source["path"]).as_uri()
 
@@ -222,4 +230,4 @@ def test_workspace_uses_framework_environment() -> None:
         "import sys; from importlib.metadata import version; "
         "print(sys.prefix); print(version('fast-ddd-kernel'))",
     )
-    assert result.stdout.splitlines() == [str(ROOT / ".venv"), "0.1.0"]
+    assert result.stdout.splitlines() == [str(ROOT / ".venv"), KERNEL_VERSION]

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.template.support import git, isolated_environment, run, snapshot_repository
+from tests.template.support import KERNEL_TAG, git, isolated_environment, run, snapshot_repository
 
 
 def test_subprocess_failure_keeps_captured_diagnostics(tmp_path: Path) -> None:
@@ -48,7 +48,7 @@ def test_http_git_fixture_serves_a_fixed_kernel_revision(
 ) -> None:
     run(tmp_path, "git", "clone", "--quiet", kernel_git_url, "clone")
     clone = tmp_path / "clone"
-    assert git(clone, "rev-parse", "v0.1.0") == git(template_repository, "rev-parse", "v0.1.0")
+    assert git(clone, "rev-parse", KERNEL_TAG) == git(template_repository, "rev-parse", KERNEL_TAG)
     assert (clone / "kernel" / "pyproject.toml").is_file()
 
 

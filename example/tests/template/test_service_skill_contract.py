@@ -10,7 +10,7 @@ import yaml
 from copier import run_copy
 
 from scripts.check_versions import MARKDOWN_FIELD
-from tests.template.support import ROOT
+from tests.template.support import KERNEL_VERSION, ROOT
 
 SKILL_DIR = ROOT / "template/.agents/skills/fast-ddd"
 SERVICE_SKILL = SKILL_DIR / "SKILL.md.jinja"
@@ -234,7 +234,10 @@ def test_rendered_skill_names_the_kernel_lock_for_each_source(
     )
     skill = (tmp_path / ".agents/skills/fast-ddd/SKILL.md").read_text()
 
-    assert dict(MARKDOWN_FIELD.findall(skill)) == {"Kernel version": "0.1.0", "Kernel lock": lock}
+    assert dict(MARKDOWN_FIELD.findall(skill)) == {
+        "Kernel version": KERNEL_VERSION,
+        "Kernel lock": lock,
+    }
 
 
 def test_first_step_stops_on_a_version_mismatch_without_changes() -> None:

@@ -10,7 +10,7 @@ Create one service repository with Copier. Run every step in order and stop at t
 
 ## 1. Template source
 
-- Template version: `0.1.0`
+- Template version: `0.2.0`
 - Template source: `https://github.com/benwu95/fast-ddd-service`
 
 Use the template version as `<version>`; the template tag is `v<version>`. Use the template source as `<source>`. Both values ship with this plugin version, and the framework's `make check` keeps them equal to the template it tags; do not read any file to look them up or replace them.

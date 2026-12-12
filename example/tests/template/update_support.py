@@ -5,10 +5,11 @@ from typing import Any, cast
 import yaml
 from copier import run_update
 
-from tests.template.support import git, run
+from tests.template.support import KERNEL_TAG, KERNEL_VERSION, git, run
 
-OLD_REVISION = "v0.1.0"
-NEW_REVISION = "v0.2.0"
+_major, _minor, _ = KERNEL_VERSION.split(".")
+NEW_KERNEL_VERSION = f"{_major}.{int(_minor) + 1}.0"
+NEW_REVISION = f"v{NEW_KERNEL_VERSION}"
 INITIALIZATION_FILES = (
     "pyproject.toml",
     "app/settings.py",
@@ -55,9 +56,7 @@ def revision_service(
             ".import_linter_cache",
         ),
     )
-    assert git(source, "rev-parse", str(answers["_commit"])) == git(
-        source, "rev-parse", OLD_REVISION
-    )
+    assert git(source, "rev-parse", str(answers["_commit"])) == git(source, "rev-parse", KERNEL_TAG)
     answers["_src_path"] = str(source)
     (service / ".copier-answers.yml").write_text(yaml.safe_dump(answers, sort_keys=False))
     assert (service / "pyproject.toml").read_bytes() == (

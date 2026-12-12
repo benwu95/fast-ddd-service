@@ -816,7 +816,7 @@ dev = [
 
 [[package]]
 name = "fast-ddd-kernel"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "kernel" }
 dependencies = [
     { name = "alembic" },
@@ -900,7 +900,7 @@ dev = [
 
 [[package]]
 name = "fast-ddd-service"
-version = "0.1.0"
+version = "0.2.0"
 source = { virtual = "." }
 
 [[package]]

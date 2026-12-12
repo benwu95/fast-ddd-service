@@ -130,6 +130,10 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 產生、更新、分發與 regression 由 required CI 驗證，不將局部成功等同交付。
 - WHEN 執行交付驗收，THEN git／path 獨立服務、兩版更新、recopy 正負向、migration、非 editable 產物、三角色／容器全部通過，必要案例零 skip。
 - WHEN 執行 repo 完整 make check，THEN kernel／example 各 coverage 至少 80%，既有 wire、分層、交易、migration／lifecycle 測試保留；搬移／刪改 tests 有需求與 node ID 對照，不以產物成功取代既有 regression。
+- WHEN 本機或 CI 分組執行，THEN 每個頂層 pytest 案例恰好執行一次，新增未分類案例也納入，strict typing、工具、漂移及產物驗收均保留，失敗、取消或漏跑群組不得宣告成功，須能由本機輸出或 CI job 名稱辨認故障群組。
+- WHEN 在 Linux 或 macOS 巢狀 make 下帶目錄輸出或存在同名目錄，THEN 仍辨認並執行對應命令，缺失命令須被偵測。
+- WHEN 開發者執行 make test-core 或單一分組，THEN 只執行兩個 workspace 的 tests/core 或所選群組，傳遞退出狀態，未知組別拒絕；本機完整回歸可限制平行度。
+- WHEN 評估回歸加速，THEN 在 CI 與本機各自比較相同範圍的完整成功檢查，列出總耗時、加速倍率與十倍期望值的差距，排除失敗或僅執行子集的結果。
 
 ---
 
@@ -462,6 +466,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-12 | parallelize-checks | MODIFIED REQ-TEMPLATE-007 | REQ-TEMPLATE-007 |
 | 2026-12-12 | durable-multi-step-dispatch | ADDED REQ-TEMPLATE-030; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-030, REQ-TEMPLATE-013 |
 | 2026-12-11 | add-atomic-parent-child-batch | ADDED REQ-TEMPLATE-029; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-029, REQ-TEMPLATE-013 |
 | 2026-12-11 | add-brownfield-transaction-side-effects | ADDED REQ-TEMPLATE-028; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-028, REQ-TEMPLATE-013 |

@@ -112,6 +112,7 @@ _No dependencies detected_
 docs/
   brownfield-factory-profiles/
   brownfield-worker-builds/
+  session-close/
 example/
   .agents/
     skills/
@@ -325,7 +326,7 @@ template/
 > non-source ancestor, and both lists are ordered by file volume — a cap keeps the biggest, not the
 > alphabetically first.
 
-- `prospec/` — 68 files: `.md`, `.yaml`, `(no extension)`
+- `prospec/` — 69 files: `.md`, `.yaml`, `(no extension)`
 - `.agents/` — 66 files: `.md`
 - `.claude/` — 66 files: `.md`
 - `example/.agents/skills/fast-ddd/references/recipes/` — 20 files: `.md`
@@ -347,5 +348,5 @@ template/
 
 | Metric | Value |
 |--------|-------|
-| Total files | 918 |
+| Total files | 924 |
 | Directory Tree depth | 10 |

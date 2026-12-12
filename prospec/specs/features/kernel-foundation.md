@@ -1,9 +1,9 @@
 ---
 feature: kernel-foundation
 status: active
-last_updated: 2026-11-07
+last_updated: 2026-12-12
 story_count: 2
-req_count: 6
+req_count: 7
 ---
 
 # kernel-foundation
@@ -59,6 +59,16 @@ Python 開發者以 snake_case 的具型別 domain／訊息資料工作；API／
 - WHEN 批次包含逐筆失敗或整批 IntegrityError，THEN 不存在、跨 tenant、業務拒絕與版本不符可逐筆回報；整批 IntegrityError 後逐筆 fallback 保留成功效果一次，整批已暫存／失敗項目的 MQ 訊息不外洩，巢狀 fallback 保留原有外層寫入且可重存已回復的 aggregate。
 - WHEN 資料庫回報 constraint 或鎖定錯誤，THEN 主鍵／已登錄 constraint、lock timeout 與 deadlock 轉成穩定 domain error；鎖衝突不進整批逐筆 fallback，非 HTTP consumer 遇暫時性逐筆失敗依設計讓整個 unit of work 可重試。
 - WHEN 批次 handler 不做 DB I/O，THEN handler 不做 DB I/O 時，kernel batch-create／batch-void 與 example batch-void 各在 N=1／N=50 的 SQL 往返相同；遵守批次上限，保護回應所用 aggregate 不被 handler 再儲存而使 version／ETag 過時。
+
+---
+
+#### REQ-KERNEL-019: PostgreSQL 交易結束的排程與取消驗證
+
+交易測試使用實體 PostgreSQL 檢查 SessionProvider 的結果與資源歸還。shielded close 僅供對照。
+
+- WHEN 獨立量測單請求、同鍵、獨立鍵及 pool 壓力，THEN 固定 SDK、pool 和 SQL，各負載交錯執行兩模式至少兩輪，逐輪保存模式順序、樣本數、HTTP、cursor、取得連線、commit、close 分布、task 與 pool 事件，分開報告資料庫等鎖樣本。
+- WHEN 以 direct 或 shielded close 執行相同請求，THEN HTTP 結果、每次請求的 SQL 順序及最終持久化內容一致，CI 不採用延遲門檻。
+- WHEN 兩模式各自在 commit、rollback 或 close 邊界取消 task，THEN 以獨立連線核對交易結果，驗證原例外 identity、provider 重設、hooks 順序、checkout 恢復與 cleanup task 結束。
 
 ---
 
@@ -129,5 +139,6 @@ Python 開發者以 snake_case 的具型別 domain／訊息資料工作；API／
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-12 | characterize-session-close | ADDED REQ-KERNEL-019 | REQ-KERNEL-019 |
 | 2026-11-07 | add-batch-event-handlers | ADDED REQ-KERNEL-015; ADDED REQ-KERNEL-016; ADDED REQ-KERNEL-017 | REQ-KERNEL-015, REQ-KERNEL-016, REQ-KERNEL-017 |
 | 2026-10-17 | replan-phase-one | 建立已驗收能力基準 | US-1, REQ-KERNEL-001, REQ-KERNEL-002, REQ-KERNEL-003 |

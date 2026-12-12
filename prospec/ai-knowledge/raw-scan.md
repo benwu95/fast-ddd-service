@@ -155,6 +155,7 @@ example/
                   migrations/
                 durable_multi_step_dispatch/
                 legacy_socketio/
+                redis_stream_consumer/
                 write_function_rollout/
                   migrations/
           recipes/
@@ -206,6 +207,7 @@ example/
           versions/
       durable_multi_step_dispatch/
       legacy_socketio/
+      redis_stream_consumer/
       write_function_rollout/
         migrations/
           versions/
@@ -283,6 +285,7 @@ template/
                   migrations/
                 durable_multi_step_dispatch/
                 legacy_socketio/
+                redis_stream_consumer/
                 write_function_rollout/
                   migrations/
           recipes/
@@ -319,11 +322,11 @@ template/
 > non-source ancestor, and both lists are ordered by file volume — a cap keeps the biggest, not the
 > alphabetically first.
 
+- `prospec/` — 67 files: `.md`, `.yaml`, `(no extension)`
 - `.agents/` — 66 files: `.md`
 - `.claude/` — 66 files: `.md`
-- `prospec/` — 66 files: `.md`, `.yaml`, `(no extension)`
-- `example/.agents/skills/fast-ddd/references/recipes/` — 18 files: `.md`
-- `template/.agents/skills/fast-ddd/references/recipes/` — 18 files: `.md`
+- `example/.agents/skills/fast-ddd/references/recipes/` — 19 files: `.md`
+- `template/.agents/skills/fast-ddd/references/recipes/` — 19 files: `.md`
 - `example/.agents/skills/fast-ddd/references/workflows/` — 7 files: `.md`
 - `template/.agents/skills/fast-ddd/references/workflows/` — 7 files: `.md`
 - `example/.agents/skills/fast-ddd/references/rules/` — 5 files: `.md`
@@ -341,5 +344,5 @@ template/
 
 | Metric | Value |
 |--------|-------|
-| Total files | 875 |
+| Total files | 899 |
 | Directory Tree depth | 10 |

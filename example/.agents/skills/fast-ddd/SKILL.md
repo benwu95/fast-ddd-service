@@ -5,9 +5,9 @@ description: Build and change this fast-ddd service, including bounded contexts,
 
 # fast-ddd
 
-This skill is written for fast-ddd-kernel `0.2.0`.
+This skill is written for fast-ddd-kernel `0.2.1`.
 
-- Kernel version: `0.2.0`
+- Kernel version: `0.2.1`
 - Kernel lock: `../uv.lock`
 
 ## Step 1: Check the kernel version

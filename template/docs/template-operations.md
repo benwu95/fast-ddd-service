@@ -23,10 +23,10 @@ agy plugin install https://github.com/benwu95/fast-ddd-service
 
 使用 Copier 9.19.1、uv 與 Python 3.13.12。預設 Git 來源需要遠端已存在的 `v<kernel_version>` release tag。`TEMPLATE_REF` 對應的 `copier.yml` 決定 `kernel_version`，Git 相依的預設 tag 與服務內 skill 都使用該版本。`.copier-answers.yml` 的 `_commit` 是 template 的 Git describe 值，kernel 版本以 `kernel_version` 為準。
 
-下例以 `v0.2.0` 建立服務，template 與 kernel 使用同一個 tag。從 `v0.1.0` 升級前，請先依下方「HTTP 錯誤契約與升級」矩陣檢查 client 和健康探針。
+下例以 `v0.2.1` 建立服務，template 與 kernel 使用同一個 tag。從 `v0.1.0` 升級前，請先依下方「HTTP 錯誤契約與升級」矩陣檢查 client 和健康探針。
 
 ```sh
-TEMPLATE_REF=v0.2.0
+TEMPLATE_REF=v0.2.1
 uvx --python 3.13.12 --from copier==9.19.1 copier copy \
   --vcs-ref "$TEMPLATE_REF" --defaults \
   -d service_name=orders-service \

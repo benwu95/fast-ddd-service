@@ -1,7 +1,7 @@
 ---
 feature: http-contract
 status: active
-last_updated: 2026-12-11
+last_updated: 2026-12-12
 story_count: 1
 req_count: 3
 ---
@@ -52,13 +52,14 @@ req_count: 3
 ---
 
 #### REQ-KERNEL-018: 自有 HTTP 錯誤採用共用 Problem Details
-
 Client 可用共用的 Problem Details 契約處理 API、角色探針與自有 HTTP 掛載的錯誤。適用情境及升級差異見[服務操作指引](../../../template/docs/template-operations.md)。下游使用自訂 FastAPI parent mount 時，在子 app 明訂 `root_path` 為掛載前綴，使 OpenAPI 能解析使用該前綴的同文件 response 參照。
 
 - WHEN API 產生 routing、method、request validation、認證、已支援的業務錯誤、`HTTPException` 或 route 直接送出的普通 HTTP 4xx／5xx，THEN 錯誤內容使用 `application/problem+json` 與穩定的 `type`、`title`、`status`。Body 的 `status` 等於 HTTP status，沿用既有 Problem 擴充格式，保留 `WWW-Authenticate`、`Allow`、`Retry-After`、適用的 trace／CORS 與其他協定 headers。
 - WHEN Starlette 因 origin、method、request headers 或 private network 拒絕 CORS preflight，THEN 保留原有 400、`Vary` 與適用 CORS headers，body 採用 Problem。允許的 preflight 及一般成功回應保持原有 status、headers 與 body。
 - WHEN 自有 HTTP 入口在 response start 之前遇到非預期例外，THEN 回安全且穩定的 Problem 500 並記錄內部診斷。若已送出 response start，則依既有流程終止並記錄適用診斷，每次請求最多送一次 response start。
 - WHEN 公開 operation 宣告適用的 HTTP 錯誤（包括有宣告的 429），THEN OpenAPI 表達相符的 `application/problem+json`、Problem schema 及協定 headers。Health、preflight 與非 operation 的 routing 結果由 HTTP 矩陣記載。
+- WHEN 普通 4xx／5xx 由共用入口改寫為 Problem，THEN GET 與 HEAD 移除原內容的 ETag，HEAD 不傳本文。成功回應、原生 Problem、`HTTPException` 和 `HttpProblem` 明確提供的 ETag 保留，包含 412。
+- WHEN OpenAPI 將只宣告普通錯誤內容的回應改成 Problem，THEN 移除舊 ETag 宣告，保留明訂 Problem 或僅以 header 宣告的資源版本。
 
 ---
 
@@ -87,5 +88,6 @@ Client 可用共用的 Problem Details 契約處理 API、角色探針與自有 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-12 | fix-problem-etag | MODIFIED REQ-KERNEL-018 | REQ-KERNEL-018 |
 | 2026-12-11 | standardize-http-problem-details | ADDED REQ-KERNEL-018 | REQ-KERNEL-018 |
 | 2026-10-17 | replan-phase-one | 建立已驗收能力基準 | US-1, REQ-KERNEL-004, REQ-KERNEL-005 |

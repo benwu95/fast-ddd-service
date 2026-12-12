@@ -28,7 +28,7 @@ DomainError 帶穩定 error code 與 ErrorKind；port 映射為 Problem。已登
 
 ## Testing Conventions
 
-root `make check` 依序執行 tooling、kernel check、example check 與 snapshot drift（含 skill 參考副本與 example 的比對），皆不讀 `prospec/`。服務品質檢查 先以 `make kernel-version` 驗證 kernel 版本與選用的完整 Git pin，再執行 lock、format、lint、strict typing、import contracts 與 coverage；example suite 另驗 Git tag／pin／path 獨立環境、更新／衝突與三角色容器。Coverage 下限 80%，pytest warnings 視為 error；DB／MQ 整合測試使用 Testcontainers，需要 Docker。DB fixtures 透過 Alembic `heads` 初始化；kernel 的 test-only branch 不可包進 runtime wheel。typing contract 由獨立 positive／negative fixture 驗證錯誤 ID。
+root `make check` 依 `scripts/check.py` 平行執行 tooling、kernel、example、生成服務驗收與 snapshot drift（含 skill 參考副本比對），皆不讀 `prospec/`。本機以 `CHECK_JOBS` 限制平行度，`make test-core` 僅跑兩個 workspace 的核心測試。服務品質檢查先以 `make kernel-version` 驗證 kernel 版本與選用的完整 Git pin，再執行 lock、format、lint、strict typing、import contracts 與 coverage；`tests/template` 各組另驗 Git tag／pin／path 獨立環境、更新／衝突與三角色容器。Coverage 下限 80%，pytest warnings 視為 error；DB／MQ 整合測試使用 Testcontainers，需要 Docker。DB fixtures 透過 Alembic `heads` 初始化；kernel 的 test-only branch 不可包進 runtime wheel。typing contract 由獨立 positive／negative fixture 驗證錯誤 ID。
 
 ## Runtime Lifecycle
 

@@ -3,10 +3,13 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
+import pytest
 import yaml
 from copier import run_copy
 
+from scripts.check import FILES, SUITES, TEMPLATE_ARGS, main
 from scripts.check_template import PROSPEC_PATH
 from tests.template.support import (
     ROOT,
@@ -18,6 +21,7 @@ from tests.template.support import (
 )
 
 KERNEL_VERSION_SCRIPT = "template/.agents/skills/fast-ddd/scripts/check_kernel_version.py"
+CHECK = "uv run --frozen --all-packages --all-groups python scripts/check.py"
 
 
 def test_framework_check_runs_template_tools_and_drift() -> None:
@@ -31,7 +35,16 @@ def test_framework_check_runs_template_tools_and_drift() -> None:
     for target in targets:
         result = run(ROOT, "make", "-n", target, check=False)
         assert result.returncode == 0, result.stdout + result.stderr
-    commands = run(ROOT, "make", "-n", "check").stdout.splitlines()
+    check = run(ROOT, "make", "--no-print-directory", "-n", "check").stdout.strip()
+    assert check == CHECK
+    kernel = run(ROOT / "kernel", "make", "--no-print-directory", "-n", "check").stdout
+    assert kernel.splitlines().count("uv run --frozen coverage run -m pytest") == 1
+    version = run(ROOT / "example", "make", "--no-print-directory", "-n", "kernel-version")
+    assert version.stdout.strip() == (
+        "uv run --no-project --python 3.13 python -I "
+        ".agents/skills/fast-ddd/scripts/check_kernel_version.py"
+    )
+    commands = run(ROOT, "make", "-n", "tooling", "template-check").stdout.splitlines()
     assert [
         line.rsplit("python ", 1)[1]
         for line in commands
@@ -43,29 +56,122 @@ def test_framework_check_runs_template_tools_and_drift() -> None:
         f"pyright --project example/pyrightconfig.json scripts {KERNEL_VERSION_SCRIPT}",
         'pre-commit run check-merge-conflict --files"',
         "python scripts/check_versions.py",
-        "coverage run -m pytest",
         "python scripts/check_template.py --snapshot",
     )
     positions = [
         [index for index, line in enumerate(commands) if line.endswith(gate)] for gate in gates
     ]
-    assert [len(found) for found in positions] == [1, 1, 1, 1, 1, 2, 1]
+    assert [len(found) for found in positions] == [1] * len(gates)
     assert [index for found in positions for index in found] == sorted(
         index for found in positions for index in found
     )
-    (kernel_version,) = [
-        index
-        for index, line in enumerate(commands)
-        if line.endswith("python -I .agents/skills/fast-ddd/scripts/check_kernel_version.py")
-    ]
     (gate,) = positions[3]
     assert commands[gate].startswith("bash -o pipefail -c ")
     assert "git ls-files -z -- ':(exclude)prospec' | xargs -0r " in commands[gate]
-    kernel_tests, example_tests = positions[5]
-    assert kernel_tests < kernel_version < example_tests
-    workflow = yaml.safe_load((ROOT / ".github/workflows/check.yml").read_text())
-    commands = [step["run"] for step in workflow["jobs"]["quality"]["steps"] if "run" in step]
-    assert commands == ["uv sync --frozen --all-packages --all-groups", "make check"]
+
+
+def test_ci_requires_every_local_suite_and_propagates_failure(tmp_path: Path) -> None:
+    jobs = yaml.safe_load((ROOT / ".github/workflows/check.yml").read_text())["jobs"]
+    assert jobs["suite"]["strategy"]["max-parallel"] == 8
+    assert jobs["suite"]["strategy"]["matrix"] == {"name": list(SUITES)}
+    assert set(SUITES) == {"kernel", "example", "tooling", *TEMPLATE_ARGS}
+    assert SUITES["kernel"] == [["make", "-C", "kernel", "check"]]
+    assert SUITES["tooling"] == [["make", "tooling", "template-check"]]
+    assert SUITES["example"] == [
+        ["make", "kernel-version", "lockcheck", "lint", "typecheck", "imports"],
+        ["coverage", "run", "-m", "pytest", "--ignore=tests/template"],
+        ["coverage", "report"],
+    ]
+    assert jobs["suite"]["steps"][-1]["run"] == "make check-${{ matrix.name }}"
+    assert jobs["quality"]["needs"] == "suite"
+    assert jobs["quality"]["if"] == "always()"
+    assert jobs["quality"]["steps"] == [{"run": 'test "${{ needs.suite.result }}" = success'}]
+    shutil.copy2(ROOT / "Makefile", tmp_path)
+    for suite in SUITES:
+        (tmp_path / f"check-{suite}").mkdir()
+        command = run(
+            tmp_path, "make", "--no-print-directory", "-n", f"check-{suite}"
+        ).stdout.strip()
+        assert command == f'{CHECK} -- "$CHECK_SUITE"'
+        result = run(tmp_path, "make", "--no-print-directory", "-s", "CHECK=echo", f"check-{suite}")
+        assert result.stdout.strip() == f"-- {suite}"
+
+
+def test_check_rejects_option_as_suite() -> None:
+    result = run(
+        ROOT, "make", f"CHECK={sys.executable} scripts/check.py", "check---help", check=False
+    )
+    assert result.returncode != 0
+    assert "invalid choice" in result.stderr
+
+
+def test_core_ignores_inherited_make_filters(tmp_path: Path) -> None:
+    uv = tmp_path / "uv"
+    uv.write_text('#!/bin/sh\ntest -z "$PYTEST_ADDOPTS" || exit 42\necho "${PWD##*/} $*"\n')
+    uv.chmod(0o755)
+    environment = isolated_environment(
+        PATH=f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+        MAKEFLAGS="PYTEST_ADDOPTS=--collect-only",
+    )
+    result = run(ROOT, "make", "--no-print-directory", "-s", "test-core", environment=environment)
+    assert result.stdout.splitlines() == [
+        f"{workspace} run --frozen python -m pytest -q tests/core"
+        for workspace in ("kernel", "example")
+    ]
+
+
+def test_check_runs_every_suite_without_inherited_filters(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("PYTEST_ADDOPTS", "--collect-only")
+    monkeypatch.setenv("MAKEFLAGS", "PYTEST_ADDOPTS=--collect-only")
+    for suite in SUITES:
+        monkeypatch.setitem(SUITES, suite, [])
+    probe = "import os, sys; sys.exit(0 if 'PYTEST_ADDOPTS' in os.environ else 42)"
+    makefile = tmp_path / "Makefile"
+    makefile.write_text('probe:\n\t@test -z "$$PYTEST_ADDOPTS"\n')
+    SUITES["kernel"] = [
+        ["make", "-f", str(makefile), "probe"],
+        [sys.executable, "-c", probe],
+    ]
+    assert main(["kernel"]) == 42
+    assert main([]) == 1
+    SUITES["kernel"] = []
+    assert main([]) == 0
+
+
+@pytest.mark.parametrize("omit_tools", [True, False])
+def test_check_rejects_incomplete_matrix(tmp_path: Path, omit_tools: bool) -> None:
+    workflow = Path(".github/workflows/check.yml")
+    config = yaml.safe_load((ROOT / workflow).read_text())
+    matrix = config["jobs"]["suite"]["strategy"]["matrix"]
+    if omit_tools:
+        matrix["name"].remove("tools")
+    else:
+        matrix["exclude"] = [{"name": "kernel"}]
+    (tmp_path / workflow).parent.mkdir(parents=True)
+    (tmp_path / workflow).write_text(yaml.safe_dump(config))
+    with (
+        patch("scripts.check.ROOT", tmp_path),
+        patch("scripts.check._run", return_value=0) as execute,
+    ):
+        assert main(["kernel"]) != 0
+        execute.assert_not_called()
+
+
+def test_template_suites_cover_new_files_and_disjoint_partitions() -> None:
+    paths = [f"tests/template/test_{file}.py" for files in FILES.values() for file in files]
+    assert len(paths) == len(set(paths))
+    assert all((ROOT / "example" / path).is_file() for path in paths)
+    assert TEMPLATE_ARGS["contracts"] == ["tests/template", *(f"--ignore={p}" for p in paths)]
+    for name, files in FILES.items():
+        expected = [f"tests/template/test_{file}.py" for file in files]
+        if name in TEMPLATE_ARGS:
+            assert TEMPLATE_ARGS[name] == expected
+        else:
+            positive = TEMPLATE_ARGS[f"{name}-a"]
+            assert positive[:-1] == [*expected, "-k"]
+            assert TEMPLATE_ARGS[f"{name}-b"] == [*expected, "-k", f"not ({positive[-1]})"]
 
 
 def _merge_conflict_gate(directory: Path) -> subprocess.CompletedProcess[str]:

@@ -10,7 +10,30 @@ permissions:
   contents: read
 
 jobs:
-  quality:
+  suite:
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        name:
+          - kernel
+          - example
+          - tooling
+          - tools
+          - migration
+          - processes
+          - container
+          - quality
+          - conflicts
+          - bootstrap
+          - identity
+          - recipes
+          - generation
+          - contracts
+          - updates-a
+          - updates-b
+          - drift-a
+          - drift-b
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -22,6 +45,12 @@ jobs:
           version: "0.13.1"
           python-version: "3.13.12"
           enable-cache: true
-      - run: uv sync --frozen --all-packages --all-groups
-      - name: Check framework and generated services
-        run: make check
+      - run: make check-${{ matrix.name }}
+
+  quality:
+    needs: suite
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: test "${{ needs.suite.result }}" = success

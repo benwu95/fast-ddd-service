@@ -18,7 +18,7 @@
 | `example/tests/template/brownfield_http_policy/` | HTTP policy 的 ASGI 驗收來源 |
 | `example/tests/template/brownfield_read_projection/` | scalar／DTO 投影、SQL 診斷與 A/A + A/B 基準來源 |
 | `example/tests/template/brownfield_redis_cache/` | Redis cache 混合版本驗收 |
-| `example/tests/template/atomic_parent_child_batch/`、`redis_stream_consumer/` | 父子批次、Stream 換手與 ACK，生成驗收見 `test_redis_recipes.py` |
+| `example/tests/template/atomic_parent_child_batch/`、`redis_stream_consumer/` | 父子批次、Stream 換手與 ACK。recovery.py 示範提交結果不明時，依租戶事件鍵恢復必要 XADD，接收端唯一入帳，生成驗收見 `test_redis_recipes.py` |
 | `example/tests/template/brownfield_transaction_side_effects/` | 交易副作用接管驗收 |
 | `example/tests/template/` | `durable_multi_step_dispatch/` 派送恢復、`brownfield_sqs_worker/` 重送與停機驗收 |
 | `example/tests/template/brownfield_write_verification/` | Alembic、asyncpg 寫入與雙版 writer 鎖驗收來源 |

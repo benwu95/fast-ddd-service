@@ -126,7 +126,9 @@ class _ProblemCORSMiddleware(CORSMiddleware):
     def preflight_response(self, request_headers: Headers) -> Response:
         response = super().preflight_response(request_headers)
         if response.status_code == 400:
-            return problem_response(kernel_problem("request.cors_rejected"), response.raw_headers)
+            return problem_response(
+                kernel_problem("request.cors_rejected"), response.raw_headers, replacing_body=True
+            )
         return response
 
 

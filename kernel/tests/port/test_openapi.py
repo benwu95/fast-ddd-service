@@ -166,3 +166,53 @@ def test_openapi_preserves_a_declared_default_and_cross_document_reference() -> 
         reference,
         None,
     )
+
+
+def test_error_etag_tracks_the_declared_representation() -> None:
+    app = FastAPI()
+    headers = {name: {"schema": {"type": "string"}} for name in ("eTaG", "Retry-After")}
+    plain: dict[str, Any] = {"headers": headers, "content": {"text/plain": {}}}
+    problem: dict[str, Any] = {"headers": headers, "content": {"application/problem+json": {}}}
+
+    @app.get("/retry", responses={503: plain, 412: plain})
+    async def retry() -> None:
+        pass
+
+    @app.get("/explicit", responses={412: problem, 409: {"headers": headers}})
+    async def explicit() -> None:
+        pass
+
+    install_openapi_fixups(app)
+    paths = app.openapi()["paths"]
+    for status in ("503", "412"):
+        error = paths["/retry"]["get"]["responses"][status]
+        assert set(error["content"]) == {"application/problem+json"}
+        assert "Retry-After" in error["headers"]
+        assert "eTaG" not in error["headers"]
+    for status in ("412", "409"):
+        assert paths["/explicit"]["get"]["responses"][status]["headers"]["eTaG"] == headers["eTaG"]
+
+
+def test_rewritten_trailer_declaration_allows_filtered_or_absent_fields() -> None:
+    app = FastAPI()
+    trailer = {
+        "required": True,
+        "schema": {"type": "string", "enum": ["ETag", "Server-Timing, ETag"]},
+    }
+    headers = {"tRaIler": trailer}
+    responses: dict[int | str, dict[str, Any]] = {
+        200: {"headers": headers},
+        409: {"headers": headers},
+        412: {"headers": headers, "content": {"application/problem+json": {}}},
+        503: {"headers": headers, "content": {"text/plain": {}}},
+    }
+
+    @app.get("/trailers", responses=responses)
+    async def route() -> None:
+        pass
+
+    install_openapi_fixups(app)
+    actual = app.openapi()["paths"]["/trailers"]["get"]["responses"]
+    for status in ("200", "409", "412"):
+        assert actual[status]["headers"]["tRaIler"] == trailer
+    assert actual["503"]["headers"]["tRaIler"] == {"schema": {"type": "string"}}

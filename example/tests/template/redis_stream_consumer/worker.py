@@ -23,11 +23,32 @@ class Message(MessageModel):
     event_name: Kind
     amount: int = Field(ge=0, le=2_147_483_647)
 
+    def event(self) -> Event:
+        return Event(self.organization_id, self.event_id, self.event_name, self.amount)
+
 
 @dataclass(frozen=True)
 class Receipt:
     outcome: str
     acked: bool
+
+
+async def apply_event(
+    event: Event,
+    factory: async_sessionmaker[AsyncSession],
+    publish: Publish,
+    *,
+    required: bool = False,
+) -> bool:
+    with (
+        unit_of_work_context(
+            user=User(id=f"consumer:{GROUP}"),
+            organization_id=event.organization_id,
+            parent_event_id=event.event_id,
+        ),
+        session_provider_scope(SessionProvider(factory)),
+    ):
+        return await record(event, publish, required=required)
 
 
 async def handle(
@@ -39,19 +60,9 @@ async def handle(
     outcome = "exhausted"
     if item.attempt <= MAX_DELIVERIES:
         try:
-            message = Message.model_validate(item.fields)
-            event = Event(
-                message.organization_id, message.event_id, message.event_name, message.amount
-            )
-            with (
-                unit_of_work_context(
-                    user=User(id=f"consumer:{GROUP}"),
-                    organization_id=event.organization_id,
-                    parent_event_id=event.event_id,
-                ),
-                session_provider_scope(SessionProvider(factory)),
-            ):
-                outcome = "applied" if await record(event, publish) else "duplicate"
+            event = Message.model_validate(item.fields).event()
+            applied = await apply_event(event, factory, publish)
+            outcome = "applied" if applied else "duplicate"
         except (ValidationError, IntegrityError):
             if item.attempt < MAX_DELIVERIES:
                 return Receipt("retry", False)

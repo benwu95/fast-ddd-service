@@ -28,6 +28,7 @@ modules:
     description: 可安裝的 DDD 共用套件，提供 core、adapter、port 與 devtools
     paths:
       - kernel/**
+      - docs/session-close/**
     keywords:
       - fast_ddd
       - fast_ddd_adapter
@@ -52,8 +53,8 @@ modules:
       used_by:
         - example
         - template
-    last_verified: 2026-12-11T10:14:44.219Z
-    source_digest: source-v1:af3d23018b1986401f059b358fd496f6b650a476cf4d59b69f079a28c530a176
+    last_verified: 2026-12-12T04:54:40.171Z
+    source_digest: source-v1:ff2404d6dcdb2cb9a29f52bed06a7c66e1712574c903b04af719ec8201dbd6f1
   - name: template
     description: 產生可直接客製化的單服務骨架，驗證更新合併與框架 example 漂移
     paths:

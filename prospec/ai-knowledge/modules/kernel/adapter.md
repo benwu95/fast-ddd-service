@@ -43,7 +43,7 @@
 - load 與 save 都檢查 tenant；`system_context(reason)` 才可明確跳過組織限制。
 - after-commit 發送沒有 durable outbox；commit 後程序終止可能遺失訊息。
 - PgQueuer 使用 session 的同一 raw connection；dedupe 衝突須受 SAVEPOINT 保護。
-- 交易先關閉並清除 provider state，再執行 hooks；on_rollback 僅屬最外層 rollback。
+- 外層交易嘗試 close 後清除 provider state，再執行選定的 hooks。on_rollback 僅屬最外層 rollback。修改時跑 `kernel/tests/adapter/test_session_close.py`，另見[排程量測](../../../../docs/session-close/README.md)。
 - JsonFormatter 限制已知 library 的 message／extras，保留 exception 型別與 frame；Uvicorn access 只記 method、path、status 與 client。
 - telemetry 以 ExitStack 交接 exporter／processor／reader 的 ownership；部分建構或安裝失敗也清理，trace 關閉失敗仍關閉 metrics。
 - kernel fixture 由 `kernel/tests/migrations/` 與 kernel Alembic branch 建 DB，不可用 create_all 取代。

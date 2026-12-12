@@ -42,7 +42,7 @@
 
 ## Sub-Modules
 - [Core](./core.md) — domain、context 與集合操作。
-- [Adapter](./adapter.md) — 交易、ORM、訊息與 task enqueue。
+- [Adapter](./adapter.md) — 交易與取消測試、ORM、訊息與 task enqueue。
 - [Port](./port.md) — HTTP、MQ 與 worker wrappers。
 - [Devtools](./devtools.md) — 靜態品質工具。
 - [Realtime Push](./realtime.md) — commit 後推播、Socket.IO 認證與 room 權限。

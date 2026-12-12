@@ -398,6 +398,9 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 採用服務核對部署的 SDK 版本，THEN recipe 指引以相同的故障配對，逐案對照 SDK 回傳或例外、重試／log 與真實用戶端 receipt。
 - WHEN 經認證的 HTTP 寫入處於外層交易中，THEN 提交前未發送，成功提交後才發送且獨立的 PostgreSQL 連線可讀到資料。Rollback 時資料及事件皆不出現。送出逾時時，範例記錄 hook 失敗，HTTP 完成且已提交資料仍可讀取。
 - WHEN 範例關閉，THEN 測試驗證 Socket.IO server、manager listener、Redis 資源與 client session 均釋放。框架和隔離生成服務可重跑驗收與 strict Pyright，root `make check` 驗證既有 RabbitMQ／WebSocket、生成產物及 skill 參考副本。
+- WHEN 選配 endpoint 缺少可同步呼叫的 is_pre_connected(sid, namespace)，THEN 接受流量前拒絕、列出缺少的能力、偵測版本與已驗證組合，釋放資源且不要求測試專用的 pending_connect。
+- WHEN 交叉 polling／WebSocket、同／跨 worker、commit／rollback、允許／拒絕 PUBLISH，THEN 16 組逐案核對獨立 PostgreSQL、收件人與次數、跨租戶及回滾零收件、發布恢復及斷線清理。從連線前到關閉後的非預期 handler 或 task 例外使驗收失敗，記錄即時連線數並限時確認 subscriber、producer 歸零。
+- WHEN 既有服務驗收接管，THEN 依 recipe 用原 lock 與隔離升級環境檢查介面，對實際 namespace 以相符 token 授權 join 到個人 room，再做 HTTP 寫入、通知與正常斷線，區分 TTL 資料。分開記錄實際 16 組矩陣與上游範例結果，不將私有程式或部署設定帶入上游 CI。
 
 ---
 
@@ -517,6 +520,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-12 | guard-legacy-socketio | MODIFIED REQ-TEMPLATE-031 | REQ-TEMPLATE-031 |
 | 2026-12-12 | brownfield-sqs-worker | ADDED REQ-TEMPLATE-034; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-034, REQ-TEMPLATE-013 |
 | 2026-12-12 | preserve-prometheus-scrape | ADDED REQ-TEMPLATE-033; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-033, REQ-TEMPLATE-013 |
 | 2026-12-12 | add-redis-stream-consumer | ADDED REQ-TEMPLATE-032; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-032, REQ-TEMPLATE-013 |

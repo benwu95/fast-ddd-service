@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from http import HTTPStatus
 from typing import Any, cast
@@ -209,12 +209,36 @@ def is_problem_media_type(media_type: str) -> bool:
     return media_type.partition(";")[0].strip().lower() == PROBLEM_JSON
 
 
-def replaces_problem_header(name: str) -> bool:
-    return name.lower() in _REPLACED_HEADERS
+def replaces_problem_header(name: str, *, replacing_body: bool = False) -> bool:
+    name = name.lower()
+    return name in _REPLACED_HEADERS or (replacing_body and name == "etag")
+
+
+def retained_problem_headers(
+    headers: Iterable[tuple[bytes, bytes]], *, replacing_body: bool
+) -> Iterator[tuple[bytes, bytes]]:
+    for name, value in headers:
+        name = name.lower()
+        if replaces_problem_header(name.decode("latin-1"), replacing_body=replacing_body):
+            continue
+        if replacing_body and name == b"trailer":
+            fields = (field.strip() for field in value.split(b","))
+            value = b", ".join(
+                field
+                for field in fields
+                if field
+                and not replaces_problem_header(field.decode("latin-1"), replacing_body=True)
+            )
+            if not value:
+                continue
+        yield name, value
 
 
 def problem_response(
-    problem: Problem, headers: Mapping[str, str] | Sequence[tuple[bytes, bytes]] | None = None
+    problem: Problem,
+    headers: Mapping[str, str] | Sequence[tuple[bytes, bytes]] | None = None,
+    *,
+    replacing_body: bool = False,
 ) -> JSONResponse:
     response = JSONResponse(
         problem_json(problem),
@@ -223,9 +247,7 @@ def problem_response(
     )
     raw_headers = Headers(headers).raw if isinstance(headers, Mapping) else headers
     response.raw_headers.extend(
-        (name.lower(), value)
-        for name, value in raw_headers or ()
-        if not replaces_problem_header(name.decode("latin-1"))
+        retained_problem_headers(raw_headers or (), replacing_body=replacing_body)
     )
     return response
 

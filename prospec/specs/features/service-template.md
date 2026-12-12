@@ -3,7 +3,7 @@ feature: service-template
 status: active
 last_updated: 2026-12-12
 story_count: 12
-req_count: 30
+req_count: 31
 ---
 
 # service-template
@@ -240,7 +240,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 ### US-10: 依 recipe 加入非預設功能 [P0]
 
-作為在服務 repo 中以 agent 開發的後端開發者，我要在需要 export、其他批次操作、archive 快照、operation history、批次 event handler、即時推播、跨 bounded context 的共用程式碼、接管既有 PostgreSQL schema 與 Alembic 歷史、獨立部署 HTTP／PostgreSQL API、保留 legacy 資料表的字串 ID、composite key、字串 tenant claim 與 epoch-second 時間、接管既有 FastAPI 服務的 HTTP policy，以 service-owned read projection 接管既有 schema 查詢與效能量測，分階段接管 PostgreSQL 寫入函式、混合部署時接管既有 Redis cache，保留既有交易的外部副作用，或原子建立共同父項與其子項，由 `fast-ddd` 依 recipe 加入，以便這些功能只在要求時出現，並沿用 kernel 實際提供的 API 與必要測試。
+作為在服務 repo 中以 agent 開發的後端開發者，我要在需要 export、其他批次操作、archive 快照、operation history、批次 event handler、即時推播、跨 bounded context 的共用程式碼、接管既有 PostgreSQL schema 與 Alembic 歷史、獨立部署 HTTP／PostgreSQL API、保留 legacy 資料表的字串 ID、composite key、字串 tenant claim 與 epoch-second 時間、接管既有 FastAPI 服務的 HTTP policy，以 service-owned read projection 接管既有 schema 查詢與效能量測，分階段接管 PostgreSQL 寫入函式、混合部署時接管既有 Redis cache，保留既有交易的外部副作用、原子建立共同父項與其子項，或接管既有 Socket.IO 協定，由 `fast-ddd` 依 recipe 加入，以便這些功能只在要求時出現，並沿用 kernel 實際提供的 API 與必要測試。
 
 **Acceptance Scenarios:**
 - WHEN 檢視 `fast-ddd`，THEN SKILL.md 的 Recipes 表所列的每份 recipe 都寫明採用時機、修改範圍、步驟與必要測試，並註明只在使用者要求時採用。
@@ -257,6 +257,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 框架或隔離生成服務執行交易副作用接管套件，THEN 可重跑 SAVEPOINT 與交易回復、提交後錯誤與取消、通知續行與中止，以及資料可見性與連線歸還驗收。
 - WHEN 框架或隔離生成服務執行父子項原子批次套件，THEN 可重跑整組提交與復原、雙連線同鍵重試、Redis 標記及提交後通知驗收。
 - WHEN 框架或隔離生成服務執行多步驟派送套件，THEN 可重跑同交易排程、首次結果讀回、回執遺失及 lease 接手驗收。
+- WHEN 框架或隔離生成服務執行既有 Socket.IO 接管套件，THEN 可重跑 polling／WebSocket 的授權、Redis 跨 worker 收件、提交與 rollback，以及資源關閉驗收。
 
 #### REQ-TEMPLATE-013: skill 的非預設功能 recipe
 服務內的 `fast-ddd` 以 recipe 提供非預設功能的做法，使用者要求時才加入服務。
@@ -270,6 +271,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 使用者要求接管既有交易的外部副作用，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-028 的接管 recipe。
 - WHEN 使用者要求同一交易建立共同父項及其子項，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-029 的對應 recipe。
 - WHEN 使用者要求業務提交後可讀回首次結果並恢復有序派送，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-030 的對應 recipe。
+- WHEN 使用者要求在採用 kernel 交易時保留既有 Socket.IO 用戶端協定，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-031 的接管 recipe。
 - WHEN 檢查 recipe，THEN Recipes 表所列的每份 recipe 都有採用時機、修改範圍、步驟與必要測試，引用的路徑、測試名稱、kernel 名稱與關鍵字參數都存在。
 - WHEN 依 export recipe 匯出，THEN 匯出筆數有上限，超過時整個請求以 422 拒絕且不截斷，試算表中的字串一律寫成文字而非公式。
 
@@ -383,6 +385,16 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 ---
 
+#### REQ-TEMPLATE-031: 可重跑的既有 Socket.IO 接管 recipe
+生成服務的 `fast-ddd` 提供選用的既有 Socket.IO 接管 recipe 與真實 Socket.IO、Redis、PostgreSQL 的可執行驗收。
+- WHEN 合成既有 client 以 polling 或 WebSocket 連線並要求加入 room，THEN 只有通過認證與該 tenant 資源授權的連線會加入原 room，接收指定 namespace 的既有事件名和原樣 payload；離線後停止收件。
+- WHEN Redis PUBLISH 成功或遭拒，THEN 範例分別檢查 SDK 呼叫結果、重試、Redis 故障及同／跨 worker 的 client 收件。在正常案例中各目標收一次。PUBLISH 遭拒時，同 server 的本機 client 仍收件，跨 worker client 收不到該事件。
+- WHEN 採用服務核對部署的 SDK 版本，THEN recipe 指引以相同的故障配對，逐案對照 SDK 回傳或例外、重試／log 與真實用戶端 receipt。
+- WHEN 經認證的 HTTP 寫入處於外層交易中，THEN 提交前未發送，成功提交後才發送且獨立的 PostgreSQL 連線可讀到資料。Rollback 時資料及事件皆不出現。送出逾時時，範例記錄 hook 失敗，HTTP 完成且已提交資料仍可讀取。
+- WHEN 範例關閉，THEN 測試驗證 Socket.IO server、manager listener、Redis 資源與 client session 均釋放。框架和隔離生成服務可重跑驗收與 strict Pyright，root `make check` 驗證既有 RabbitMQ／WebSocket、生成產物及 skill 參考副本。
+
+---
+
 ### US-11: 驗證既有服務的角色建置 [P0]
 
 作為接管 Python 服務的維運開發者，我要以可重跑的範例檢查相依、建置來源與各角色的映像，以便在部署前發現解析、安裝及啟動差異。
@@ -466,6 +478,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-12 | add-legacy-socketio-recipe | ADDED REQ-TEMPLATE-031; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-031, REQ-TEMPLATE-013 |
 | 2026-12-12 | parallelize-checks | MODIFIED REQ-TEMPLATE-007 | REQ-TEMPLATE-007 |
 | 2026-12-12 | durable-multi-step-dispatch | ADDED REQ-TEMPLATE-030; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-030, REQ-TEMPLATE-013 |
 | 2026-12-11 | add-atomic-parent-child-batch | ADDED REQ-TEMPLATE-029; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-029, REQ-TEMPLATE-013 |

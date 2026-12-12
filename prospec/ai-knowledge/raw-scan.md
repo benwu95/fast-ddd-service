@@ -154,6 +154,7 @@ example/
                 brownfield_write_verification/
                   migrations/
                 durable_multi_step_dispatch/
+                legacy_socketio/
                 write_function_rollout/
                   migrations/
           recipes/
@@ -204,6 +205,7 @@ example/
         migrations/
           versions/
       durable_multi_step_dispatch/
+      legacy_socketio/
       write_function_rollout/
         migrations/
           versions/
@@ -280,6 +282,7 @@ template/
                 brownfield_write_verification/
                   migrations/
                 durable_multi_step_dispatch/
+                legacy_socketio/
                 write_function_rollout/
                   migrations/
           recipes/
@@ -318,9 +321,9 @@ template/
 
 - `.agents/` — 66 files: `.md`
 - `.claude/` — 66 files: `.md`
-- `prospec/` — 64 files: `.md`, `.yaml`, `(no extension)`
-- `example/.agents/skills/fast-ddd/references/recipes/` — 17 files: `.md`
-- `template/.agents/skills/fast-ddd/references/recipes/` — 17 files: `.md`
+- `prospec/` — 66 files: `.md`, `.yaml`, `(no extension)`
+- `example/.agents/skills/fast-ddd/references/recipes/` — 18 files: `.md`
+- `template/.agents/skills/fast-ddd/references/recipes/` — 18 files: `.md`
 - `example/.agents/skills/fast-ddd/references/workflows/` — 7 files: `.md`
 - `template/.agents/skills/fast-ddd/references/workflows/` — 7 files: `.md`
 - `example/.agents/skills/fast-ddd/references/rules/` — 5 files: `.md`
@@ -338,5 +341,5 @@ template/
 
 | Metric | Value |
 |--------|-------|
-| Total files | 825 |
+| Total files | 875 |
 | Directory Tree depth | 10 |

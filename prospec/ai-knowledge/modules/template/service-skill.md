@@ -12,7 +12,7 @@
 |------|---------|
 | `template/.agents/skills/` | 服務內 skill（目前為 `fast-ddd/`）；`template/.claude/skills` 是指向整個 `../.agents/skills` 的 symlink |
 | `template/.agents/skills/fast-ddd/` | SKILL.md 索引、`references/`（workflows、rules、decisions、example 副本）與 `scripts/check_kernel_version.py` |
-| `template/.agents/skills/fast-ddd/references/recipes/` | 由 SKILL.md 的 Recipes 表索引的 opt-in recipe |
+| `template/.agents/skills/fast-ddd/references/recipes/` | `legacy-socketio.md` 等選用 recipe |
 | `example/tests/template/test_service_skill_contract.py` | skill 結構、引用與參考副本檢查 |
 | `example/tests/template/test_http_sql_recipe.py` | 對生成服務套用 HTTP／PostgreSQL recipe，驗證 migrations、認證、資料庫故障與資源關閉 |
 | `example/tests/template/test_legacy_identity_recipe.py` | 對生成服務套用 legacy identity recipe，執行服務 `make check`，並驗證三種刻意差異使指名的服務測試失敗 |

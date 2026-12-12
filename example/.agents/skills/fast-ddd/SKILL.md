@@ -54,6 +54,7 @@ Recipes add features that no workflow generates by default. Use one only when th
 | Show who changed a resource and when (operation history) | `references/recipes/operation-history.md` |
 | Handle an event's whole batch at once in an event handler | `references/recipes/batch-event-handler.md` |
 | Push changes to frontends in real time | `references/recipes/realtime-push.md` |
+| Preserve an existing Socket.IO namespace, room, payload and transport | `references/recipes/legacy-socketio.md` |
 | Share core code between bounded contexts (`app/lib`) | `references/recipes/app-lib.md` |
 | Take over an existing PostgreSQL database and its Alembic history | `references/recipes/brownfield-migration.md` |
 | Deploy an HTTP and PostgreSQL API without a broker | `references/recipes/http-sql.md` |

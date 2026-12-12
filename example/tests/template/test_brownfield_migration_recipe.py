@@ -404,3 +404,23 @@ def test_differences_fail_the_service_migration_tests(service: Path, difference:
     assert failing <= failed, report
     assert passing <= passed, report
     assert output in report
+
+
+def test_shared_schema_in_generated_service(service: Path, tmp_path: Path) -> None:
+    isolated = service_copy(service, tmp_path / "shared")
+    package = "tests/runtime/brownfield"
+    source = isolated / ".agents/skills/fast-ddd/references/example/tests/template/brownfield"
+    shutil.copytree(source, isolated / package)
+    run(isolated, "uv", "run", "--frozen", "pyright", "--project", "pyrightconfig.json", package)
+    run(
+        isolated,
+        "uv",
+        "run",
+        "--frozen",
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        f"{package}/shared_cases.py",
+        timeout=240,
+    )

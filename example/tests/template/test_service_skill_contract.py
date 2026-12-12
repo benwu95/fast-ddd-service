@@ -44,6 +44,7 @@ RECIPES = (
     "redis-stream-consumer",
     "brownfield-transaction-side-effects",
     "durable-multi-step-dispatch",
+    "brownfield-prometheus",
 )
 RECIPE_SECTIONS = ("When to use", "Files to change", "Steps", "Required tests")
 RECIPE_KERNEL_APIS = {

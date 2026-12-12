@@ -41,6 +41,7 @@ REFERENCE_SOURCES = (
     "tests/support.py",
     "tests/template/atomic_parent_child_batch",
     "tests/template/brownfield_http_policy",
+    "tests/template/brownfield_prometheus",
     "tests/template/brownfield_read_projection",
     "tests/template/brownfield_redis_cache",
     "tests/template/brownfield_transaction_side_effects",

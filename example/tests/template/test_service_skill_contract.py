@@ -32,6 +32,7 @@ RECIPES = (
     "operation-history",
     "batch-event-handler",
     "realtime-push",
+    "legacy-socketio",
     "app-lib",
     "brownfield-migration",
     "http-sql",
@@ -65,6 +66,7 @@ RECIPE_KERNEL_APIS = {
     "staged-postgresql-write-functions": ("current_session_provider", "execute"),
     "brownfield-redis-cache": ("count_statements", "execute"),
     "brownfield-transaction-side-effects": ("after_commit", "current_session_provider", "execute"),
+    "legacy-socketio": ("after_commit", "current_session_provider", "execute"),
     "legacy-identity": ("execute", "register_constraint_error", "current_principal"),
     "batch-event-handler": ("subscribe_batch", "apply_event_batch"),
     "realtime-push": (

@@ -43,6 +43,7 @@
 6. 改既有服務的容器 recipe → 固定 lock 與附件 → 重跑 `check-lock.sh` 和兩平台 `smoke.sh` → 更新實測矩陣。
 7. 改 factory profiles 範例 → 固定路由清冊與建構契約 → 在隔離 Copier 服務執行範例 pytest 及 strict `make typecheck`。
 8. 改分組 → 同步 `scripts/check.py` 與 Check matrix，用 `make check-tools` 核對。未分類的 template 測試由 `contracts` 收集。
+9. 改既有 Socket.IO 接管 → `example/tests/template/legacy_socketio/` → `make template-references` → 從隔離生成服務重跑 Redis／PostgreSQL 驗收與 strict Pyright。
 
 ## Pitfalls
 

@@ -45,6 +45,7 @@ RECIPES = (
     "brownfield-transaction-side-effects",
     "durable-multi-step-dispatch",
     "brownfield-prometheus",
+    "brownfield-sqs-worker",
 )
 RECIPE_SECTIONS = ("When to use", "Files to change", "Steps", "Required tests")
 RECIPE_KERNEL_APIS = {
@@ -111,6 +112,7 @@ RECIPE_STEPS_KERNEL_APIS = {
         "session_provider_scope",
         "unit_of_work_context",
     ),
+    "brownfield-sqs-worker": ("execute", "session_provider_scope", "unit_of_work_context"),
     "durable-multi-step-dispatch": ("build_worker", "enqueue", "execute", "task"),
 }
 LEGACY_IDENTITY_ROUTE = "references/recipes/legacy-identity.md"

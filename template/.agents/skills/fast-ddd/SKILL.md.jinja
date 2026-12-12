@@ -67,6 +67,7 @@ Recipes add features that no workflow generates by default. Use one only when th
 | Preserve an existing command's transaction timing, failure and cancellation for external side effects | `references/recipes/brownfield-transaction-side-effects.md` |
 | Read the first committed result and resume ordered dispatch | `references/recipes/durable-multi-step-dispatch.md` |
 | Preserve Prometheus scrape contracts for HTTP services and workers | `references/recipes/brownfield-prometheus.md` |
+| Take over an existing SQS primary and dead-letter worker | `references/recipes/brownfield-sqs-worker.md` |
 
 ## Rules
 

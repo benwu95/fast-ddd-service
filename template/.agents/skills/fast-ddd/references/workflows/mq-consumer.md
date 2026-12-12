@@ -3,6 +3,7 @@
 ## When to use
 
 - For an existing Redis Stream group, follow `references/recipes/redis-stream-consumer.md` for service-owned claims, heartbeats and ACKs.
+- For an existing SQS worker, use `references/recipes/brownfield-sqs-worker.md` to keep its receipt, redrive and shutdown rules.
 - Another service publishes an integration event (RabbitMQ, the envelope `eventId`, `eventName`, `eventVersion`, `organizationId`, `occurredAt`, `data`) and this service must react to it.
 - Not for this service's own domain events; use `references/workflows/event-handler.md`.
 - Not for work this service triggers itself and must not lose; use `references/workflows/background-task-and-cron.md`.

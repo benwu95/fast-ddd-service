@@ -44,6 +44,7 @@ REFERENCE_SOURCES = (
     "tests/template/brownfield_prometheus",
     "tests/template/brownfield_read_projection",
     "tests/template/brownfield_redis_cache",
+    "tests/template/brownfield_sqs_worker",
     "tests/template/brownfield_transaction_side_effects",
     "tests/template/brownfield_write_verification",
     "tests/template/durable_multi_step_dispatch",

@@ -1,4 +1,5 @@
 import asyncio
+import json
 from base64 import b64encode
 from collections.abc import AsyncGenerator
 from functools import partial
@@ -10,7 +11,7 @@ from uuid import UUID, uuid4
 import httpx2
 import pytest
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, Response
 from opentelemetry.trace import SpanKind
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
@@ -19,7 +20,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from fast_ddd_adapter.orm import DomainEventModel
 from fast_ddd_port.http import install_kernel
 from fast_ddd_port.middleware import UnitOfWorkMiddleware
-from fast_ddd_port.problem_asgi import serve_problem_http
+from fast_ddd_port.problem_asgi import ProblemResponseSender, serve_problem_http
 from fast_ddd_port.problems import HttpProblem, kernel_problem, problem_json, problem_response
 from fast_ddd_port.settings import KernelSettings
 from fast_ddd_port.testing import TokenFactory
@@ -285,6 +286,160 @@ def problem_app(tokens: TokenFactory) -> FastAPI:
         session_factory=async_sessionmaker[AsyncSession](),
     )
     return app
+
+
+@pytest.mark.parametrize(
+    ("status", "media", "body"),
+    [
+        (200, "text/plain", b"ok"),
+        (404, "application/problem+json", b'{"title":"Missing","status":404}'),
+        (404, "text/plain", b"missing"),
+        (503, "text/plain", b"retry"),
+        (412, "text/plain", b"stale"),
+    ],
+)
+async def test_only_replaced_error_content_loses_its_etag(
+    problem_app: FastAPI,
+    tokens: TokenFactory,
+    organization_id: UUID,
+    status: int,
+    media: str,
+    body: bytes,
+) -> None:
+    tag = f'"{sha256(body).hexdigest()}"'
+
+    @problem_app.get("/probe")
+    @problem_app.head("/probe")
+    async def probe() -> Response:
+        return Response(body, status, {"ETag": tag, "Retry-After": "4"}, media)
+
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=problem_app),
+        base_url="http://test",
+        headers=auth(tokens, organization_id),
+    ) as client:
+        first = await client.get("/probe")
+        second = await client.get("/probe")
+        head = await client.head("/probe")
+
+    replaced = status >= 400 and media == "text/plain"
+    for response in (first, second, head):
+        assert response.status_code == status
+        assert response.headers["Retry-After"] == "4"
+        assert response.headers.get("ETag") == (None if replaced else tag)
+    assert head.content == b""
+    if replaced:
+        assert first.content != second.content
+        assert first.json()["status"] == second.json()["status"] == status
+        assert (
+            first.headers["Content-Type"]
+            == head.headers["Content-Type"]
+            == "application/problem+json"
+        )
+    else:
+        assert first.content == second.content == body
+
+
+async def test_precondition_errors_keep_explicit_resource_versions(
+    problem_app: FastAPI, tokens: TokenFactory, organization_id: UUID
+) -> None:
+    headers = {"ETag": '"7"'}
+
+    @problem_app.get("/starlette")
+    async def starlette_error() -> None:
+        raise HTTPException(412, headers=headers)
+
+    @problem_app.get("/kernel")
+    async def kernel_error() -> None:
+        raise HttpProblem("concurrency.etag_mismatch", headers=headers)
+
+    @problem_app.get("/problem")
+    async def explicit_problem() -> Response:
+        return problem_response(kernel_problem("concurrency.etag_mismatch"), headers)
+
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=problem_app), base_url="http://test"
+    ) as client:
+        for path in ("/starlette", "/kernel", "/problem"):
+            response = await client.get(path, headers=auth(tokens, organization_id))
+            assert response.status_code == response.json()["status"] == 412
+            assert response.headers["ETag"] == '"7"'
+
+
+@pytest.mark.parametrize("method", ["GET", "HEAD"])
+async def test_vendor_error_drops_etag_at_the_asgi_boundary(method: str) -> None:
+    async def vendor(_: Scope, __: Receive, send: Send) -> None:
+        headers = [(b"ETag", b'"7"'), (b"allow", b"GET"), (b"www-authenticate", b"Bearer")]
+        await send({"type": "http.response.start", "status": 412, "headers": headers})
+        await send({"type": "http.response.body", "body": b"stale"})
+
+    async def receive() -> Message:
+        return {"type": "http.disconnect"}
+
+    frames: list[Message] = []
+
+    async def send(message: Message) -> None:
+        frames.append(message)
+
+    await serve_problem_http(vendor, {"type": "http", "method": method}, receive, send)
+    start, body = frames
+    assert start["status"] == 412
+    headers = dict(start["headers"])
+    assert b"etag" not in headers
+    assert headers[b"allow"] == b"GET"
+    assert headers[b"www-authenticate"] == b"Bearer"
+    if method == "HEAD":
+        assert body["body"] == b""
+    else:
+        assert json.loads(body["body"])["status"] == 412
+
+
+@pytest.mark.parametrize(
+    ("status", "media"),
+    [(503, b"text/plain"), (503, b"application/problem+json"), (200, b"text/plain")],
+)
+async def test_rewritten_errors_filter_trailer_declarations_and_frames(
+    status: int, media: bytes
+) -> None:
+    frames: list[Message] = []
+
+    async def send(message: Message) -> None:
+        frames.append(message)
+
+    sender = ProblemResponseSender({"type": "http", "method": "GET"}, send)
+    headers = [
+        (b"content-type", media),
+        (b"trailer", b"ETag"),
+        (b"trailer", b"Server-Timing, eTag, Content-Digest"),
+    ]
+    start: Message = {
+        "type": "http.response.start",
+        "status": status,
+        "headers": headers,
+        "trailers": True,
+    }
+    first: Message = {
+        "type": "http.response.trailers",
+        "headers": [(b"etag", b'"old"')],
+        "more_trailers": True,
+    }
+    timing = (b"server-timing", b"db;dur=2")
+    last: Message = {
+        "type": "http.response.trailers",
+        "headers": [timing, (b"content-digest", b"old")],
+    }
+    await sender({**start, "headers": iter(headers)})
+    await sender({"type": "http.response.body", "body": b"{}"})
+    await sender(first)
+    await sender(last)
+
+    if status == 503 and media == b"text/plain":
+        assert frames[0]["trailers"] is True
+        assert [v for k, v in frames[0]["headers"] if k == b"trailer"] == [b"Server-Timing"]
+        assert frames[2:] == [{**first, "headers": []}, {**last, "headers": [timing]}]
+    else:
+        assert {**frames[0], "headers": list(frames[0]["headers"])} == start
+        assert frames[2:] == [first, last]
 
 
 async def test_explicit_http_errors_match_openapi_and_keep_protocol_headers(

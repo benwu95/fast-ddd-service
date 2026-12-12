@@ -33,7 +33,7 @@
 3. 新增 task／cron → registry → 驗證 context、transaction 與失敗保留。
 
 ## Ripple Effects
-- 修改 aliases、Problem 或 If-Match 時比對 wire／OpenAPI。改寫 body 時移除舊摘要；OpenAPI 依設定的文件路徑解析同文件參照，保留跨文件參照、`default` 與自訂 Problem schema。
+- 修改 aliases、Problem 或 If-Match 時比對 wire／OpenAPI。普通錯誤改寫時移除原內容的 ETag 和摘要，包含 Trailer 宣告與各個 trailer frame。改寫內容的 OpenAPI Trailer 降為選填字串。原生 Problem 和例外明訂的資源版本保留，OpenAPI 以 Problem 或單獨的 header 宣告版本。OpenAPI 依設定的文件路徑解析同文件參照，保留跨文件參照、`default` 與自訂 Problem schema。
 
 ## Pitfalls
 - HTTP request 拒絕未知欄位；MQ 忽略未知欄位以支援向前相容。

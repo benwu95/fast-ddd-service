@@ -45,6 +45,7 @@ REFERENCE_SOURCES = (
     "tests/template/brownfield_redis_cache",
     "tests/template/brownfield_transaction_side_effects",
     "tests/template/brownfield_write_verification",
+    "tests/template/durable_multi_step_dispatch",
     "tests/template/write_function_rollout",
     "tests/test_error_catalog.py",
 )

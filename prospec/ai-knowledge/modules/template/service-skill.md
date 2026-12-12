@@ -1,6 +1,6 @@
 # Service Skill
 
-> 服務內 `fast-ddd` skill 的 template 來源：recipe、example 參考副本與 kernel 版本檢查。
+> `fast-ddd` recipes、參考副本與版本檢查。
 
 <!-- prospec:module-readme-format 2026-09-01 -->
 
@@ -21,6 +21,7 @@
 | `example/tests/template/brownfield_redis_cache/` | Redis 混合版本驗收來源 |
 | `example/tests/template/atomic_parent_child_batch/` | 父子批次的 PostgreSQL／Redis 驗收來源 |
 | `example/tests/template/brownfield_transaction_side_effects/` | 交易副作用接管驗收 |
+| `example/tests/template/durable_multi_step_dispatch/` | PostgreSQL／TaskQueue 派送恢復驗收 |
 | `example/tests/template/brownfield_write_verification/` | 原 Alembic revision、asyncpg 寫入與兩版 writer 鎖配對驗證的 canonical 來源 |
 | `example/tests/template/write_function_rollout/` | PostgreSQL 寫入函式接管驗收 |
 | `example/tests/template/test_kernel_version_check.py` | 版本檢查腳本的行為與 `make` 介面 |
@@ -28,7 +29,7 @@
 ## Public API
 
 - `make template-references`（`--sync-references`）— 產生參考副本、recopy example、登記 ownership。
-- 服務的 `make kernel-version` — 比對 SKILL.md 的 `Kernel version` 與指定 lock。依 Python 套件名稱正規化查找服務的單一 Git source，宣告完整 rev 時再比對 lock 的 resolved commit。這是服務 `make check` 的第一步。
+- 服務的 `make kernel-version` — `make check` 首先比對 SKILL.md 版本與 lock。以正規化套件名稱找單一 Git source；完整 rev 另核對 resolved commit。
 
 ## Dependencies
 

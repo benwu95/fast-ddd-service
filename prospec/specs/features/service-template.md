@@ -3,7 +3,7 @@ feature: service-template
 status: active
 last_updated: 2026-12-12
 story_count: 12
-req_count: 33
+req_count: 34
 ---
 
 # service-template
@@ -260,6 +260,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 框架或隔離生成服務執行既有 Socket.IO 接管套件，THEN 可重跑 polling／WebSocket 的授權、Redis 跨 worker 收件、提交與 rollback，以及資源關閉驗收。
 - WHEN 框架或隔離生成服務執行 Redis Stream 接管套件，THEN 可重跑群組沿用、換手、條件 ACK、冪等重送與關機驗收。
 - WHEN 框架或隔離生成服務執行 Prometheus 接管套件，THEN 可重跑授權與 gzip、業務計數、registry 隔離、多程序彙總及連線歸還驗收。
+- WHEN 框架或隔離生成服務執行 SQS worker 接管套件，THEN 可重跑雙角色的設定、續期、交易、重送、競爭及停機驗收。
 
 #### REQ-TEMPLATE-013: skill 的非預設功能 recipe
 服務內的 `fast-ddd` 以 recipe 提供非預設功能的做法，使用者要求時才加入服務。
@@ -276,6 +277,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 使用者要求在採用 kernel 交易時保留既有 Socket.IO 用戶端協定，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-031 的接管 recipe。
 - WHEN 使用者要求接管既有 Redis Stream worker，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-032 的接管 recipe。
 - WHEN 使用者要求接管 Prometheus scrape，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-033 的對應 recipe。
+- WHEN 使用者要求接管既有 SQS worker，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-034 的對應配方。
 - WHEN 檢查 recipe，THEN Recipes 表所列的每份 recipe 都有採用時機、修改範圍、步驟與必要測試，引用的路徑、測試名稱、kernel 名稱與關鍵字參數都存在。
 - WHEN 依 export recipe 匯出，THEN 匯出筆數有上限，超過時整個請求以 422 拒絕且不截斷，試算表中的字串一律寫成文字而非公式。
 
@@ -420,6 +422,18 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 ---
 
+#### REQ-TEMPLATE-034: 既有 SQS worker 的交易、重送與關閉
+服務可選用自有 SQS transport 與 worker，配方以本機 SQS 替身及 PostgreSQL 驗證，並標明實際 AWS 的驗收界線。
+- WHEN 同時提供 CLI 與環境設定，THEN CLI 優先，缺值才採用下一來源，選中的空值拒絕啟動。
+- WHEN primary 與 DLQ 並行啟動，THEN 各自只輪詢對應 queue，identity 或 redrive 設定不符時在輪詢前停止。
+- WHEN 處理超過續期間隔，THEN heartbeat 使用本次 receipt，父子交易提交且續期結束才以該 receipt 刪除。
+- WHEN 任一角色提交失敗或刪除失敗，THEN 前者回滾且不確認，後者保留提交結果，重送以新 receipt 確認且不重複寫入。
+- WHEN 同 job 重送或不同 job 競爭同一資源，THEN 保留首個成功提交的父子終態。
+- WHEN 在輪詢或 DB 鎖等待要求停止，THEN 不接新工作，在途處理與續期結束後依序關閉後端資源，無殘留工作與連線。
+- WHEN 在生成服務執行配方，THEN 本機驗收與 strict 型別檢查通過，既有 RabbitMQ 流程維持原行為。
+
+---
+
 ### US-11: 驗證既有服務的角色建置 [P0]
 
 作為接管 Python 服務的維運開發者，我要以可重跑的範例檢查相依、建置來源與各角色的映像，以便在部署前發現解析、安裝及啟動差異。
@@ -503,6 +517,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-12 | brownfield-sqs-worker | ADDED REQ-TEMPLATE-034; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-034, REQ-TEMPLATE-013 |
 | 2026-12-12 | preserve-prometheus-scrape | ADDED REQ-TEMPLATE-033; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-033, REQ-TEMPLATE-013 |
 | 2026-12-12 | add-redis-stream-consumer | ADDED REQ-TEMPLATE-032; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-032, REQ-TEMPLATE-013 |
 | 2026-12-12 | add-legacy-socketio-recipe | ADDED REQ-TEMPLATE-031; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-031, REQ-TEMPLATE-013 |

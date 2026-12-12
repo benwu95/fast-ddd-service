@@ -152,6 +152,7 @@ example/
                 brownfield_prometheus/
                 brownfield_read_projection/
                 brownfield_redis_cache/
+                brownfield_sqs_worker/
                 brownfield_transaction_side_effects/
                 brownfield_write_verification/
                   migrations/
@@ -204,6 +205,7 @@ example/
       brownfield_prometheus/
       brownfield_read_projection/
       brownfield_redis_cache/
+      brownfield_sqs_worker/
       brownfield_transaction_side_effects/
       brownfield_write_verification/
         migrations/
@@ -284,6 +286,7 @@ template/
                 brownfield_prometheus/
                 brownfield_read_projection/
                 brownfield_redis_cache/
+                brownfield_sqs_worker/
                 brownfield_transaction_side_effects/
                 brownfield_write_verification/
                   migrations/
@@ -326,11 +329,11 @@ template/
 > non-source ancestor, and both lists are ordered by file volume — a cap keeps the biggest, not the
 > alphabetically first.
 
-- `prospec/` — 69 files: `.md`, `.yaml`, `(no extension)`
+- `prospec/` — 70 files: `.md`, `.yaml`, `(no extension)`
 - `.agents/` — 66 files: `.md`
 - `.claude/` — 66 files: `.md`
-- `example/.agents/skills/fast-ddd/references/recipes/` — 20 files: `.md`
-- `template/.agents/skills/fast-ddd/references/recipes/` — 20 files: `.md`
+- `example/.agents/skills/fast-ddd/references/recipes/` — 21 files: `.md`
+- `template/.agents/skills/fast-ddd/references/recipes/` — 21 files: `.md`
 - `example/.agents/skills/fast-ddd/references/workflows/` — 7 files: `.md`
 - `template/.agents/skills/fast-ddd/references/workflows/` — 7 files: `.md`
 - `example/.agents/skills/fast-ddd/references/rules/` — 5 files: `.md`
@@ -348,5 +351,5 @@ template/
 
 | Metric | Value |
 |--------|-------|
-| Total files | 924 |
+| Total files | 943 |
 | Directory Tree depth | 10 |

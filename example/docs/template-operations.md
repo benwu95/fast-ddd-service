@@ -136,6 +136,10 @@ uv run --frozen fast-ddd-alembic check
 
 升級 client 時，把純文字、空 body 或 FastAPI `detail` 的分支改為解析 Problem。以原本的 status、`Allow`、`WWW-Authenticate`、`Retry-After`、`Vary` 和適用的 trace／CORS headers 做對照，HEAD 依 headers 驗證。成功與 207 逐筆結果沿用原契約。Gateway 與 ASGI server 自行產生的拒絕使用各自格式。
 
+普通 4xx／5xx 改寫為 Problem 時，GET 與 HEAD 都會移除原內容的 `ETag`。成功回應和原本就是 `application/problem+json` 的回應保留原值。若既有 route 用普通錯誤回傳資源版本，升級時改用 `HTTPException(412, headers={"ETag": '"7"'})`、帶相同 headers 的 `HttpProblem` 或直接回傳 Problem。版本由服務明確提供，kernel 不會根據 412 或標籤外形推斷用途。
+
+OpenAPI 若只宣告被替換的內容（例如 `text/plain`），也會移除其 `ETag`。若有宣告 `Trailer`，改為選填字串，因為實際回應會移除清單中的舊驗證欄位，清單為空時省略整個 header。在 `responses` 明確宣告 Problem 的版本，例如 `{412: {"content": {"application/problem+json": {}}, "headers": {"ETag": {"schema": {"type": "string"}}}}}`。同時列出多種格式時以 Problem 為準，僅宣告 headers 而未指定內容也保留版本。
+
 公開 API 的 OpenAPI 對明列的 4xx／5xx 使用 Problem schema，保留已定義的 Problem 擴充 schema 與 examples。應用程式明列的 `default` 仍可描述轉址等其他結果，跨文件 response 參照沿用服務定義。對在本文件宣告的 429，OpenAPI 同時描述 `Retry-After`。更新以 OpenAPI 產生的 SDK，重跑 client 合約及三角色探針。獨立 health app 與 middleware response 依上表驗收。
 
 接管既有服務時，先確認並在服務 repo 保存擁有者核准的格式與端點。依記錄維持既有 formatter、OpenAPI 與 baseline，或逐個採用已核准的 RFC 9457 入口。 [Brownfield HTTP policy recipe](../.agents/skills/fast-ddd/references/recipes/brownfield-http-policy.md)

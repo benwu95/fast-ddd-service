@@ -125,11 +125,16 @@ def _problem_response_schema(
     }
     response["content"] = problem_content or {PROBLEM_JSON: default_media}
     headers: dict[str, Any] = response.get("headers", {})
-    response["headers"] = {
-        name: header
-        for name, header in headers.items()
-        if problem_content or not replaces_problem_header(name)
-    }
+    replacing_body = bool(content) and not problem_content
+    retained: dict[str, Any] = {}
+    for name, header in headers.items():
+        if not problem_content and replaces_problem_header(name, replacing_body=replacing_body):
+            continue
+        # Filtering trailer fields can change the list or remove it entirely.
+        if replacing_body and name.lower() == "trailer":
+            header = {"schema": {"type": "string"}}
+        retained[name] = header
+    response["headers"] = retained
     return response
 
 

@@ -7,6 +7,7 @@ from fast_ddd_port.problems import (
     is_problem_media_type,
     kernel_problem,
     problem_response,
+    retained_problem_headers,
 )
 
 logger = logging.getLogger(__name__)
@@ -25,15 +26,18 @@ class ProblemResponseSender:
         if message["type"] == "http.response.start":
             status: int = message["status"]
             if 400 <= status < 600:
-                headers: list[tuple[bytes, bytes]] = message.get("headers", [])
+                headers: list[tuple[bytes, bytes]] = list(message.get("headers", ()))
                 if not any(
                     name.lower() == b"content-type"
                     and is_problem_media_type(value.decode("latin-1"))
                     for name, value in headers
                 ):
-                    response = problem_response(http_status_problem(status), headers)
+                    response = problem_response(
+                        http_status_problem(status), headers, replacing_body=True
+                    )
                     self._replacement = b"" if self._head else response.body
-                    message = {**message, "headers": response.raw_headers}
+                    headers = response.raw_headers
+                message = {**message, "headers": headers}
             self.started = True
         elif self._replacement is not None and message["type"] in (
             "http.response.body",
@@ -43,6 +47,9 @@ class ProblemResponseSender:
             if message.get("more_body", False):
                 return
             message = {"type": "http.response.body", "body": self._replacement}
+        elif self._replacement is not None and message["type"] == "http.response.trailers":
+            retained = retained_problem_headers(message.get("headers", ()), replacing_body=True)
+            message = {**message, "headers": list(retained)}
         await self._send(message)
 
 

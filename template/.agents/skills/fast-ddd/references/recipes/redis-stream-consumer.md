@@ -77,6 +77,47 @@ Keep entries until acknowledged. A trimmed pending ID cannot reconstruct the pay
    registered until a successor claims its entries, then repeat the empty check for
    the retired name. Close clients and dispose the engine last.
 
+## Required dispatch before source ACK
+
+Choose one policy for the whole source group. The steps above describe
+`worker.handle`. When a posting is required, use `recovery.handle_required` on
+both the read and reclaim paths. Pass `partial(dispatch, producer)` as `send` and
+a separate best-effort analytics callback. Do not run the two handlers on the
+same backlog. For multiple ordered destinations use the durable dispatch recipe.
+
+- Expand the service schema first. In this fixture add nullable boolean
+  `ledger.dispatched` with no default. The immutable nonzero signed delta encodes
+  both the first result and the full input for this two-event contract. Store any
+  additional inputs or generated results explicitly before adopting it elsewhere.
+  One INSERT saves the effect and pending intent (false) together. NULL marks
+  legacy rows with unknown delivery. Reject these for reconciliation. A duplicate
+  must match the stored result. Only a fresh row schedules SQS analytics.
+- Keep the original tenant and event UUIDs across deliveries. Do not key by
+  Stream entry ID. Keep the ledger, receiver keys and results for at least the
+  longest possible replay, recovery and rollback window, including restored
+  backups. Retain indefinitely if that window is unbounded. Never expire pending
+  intents. Retain source and destination entries through consumption and recovery.
+- After the outermost commit, read back the row. For false, recheck ownership,
+  XADD to `postings` outside the DB transaction, then commit true separately.
+  Only a confirmed result permits the guarded source ACK. A lost reply leaves the
+  outcome unknown. Reclaim and inspect durable state. Beyond the two-delivery
+  budget only resume existing intents. Missing, invalid or conflicting data
+  must stay pending for repair or durable quarantine. Alert and back off on
+  errors without blocking other entries. Never use the old exhaustion ACK here.
+- A transfer during XADD or a crash before marking true can duplicate entries.
+  This is at-least-once delivery under continued recovery with retained state
+  and a durable destination. Redis acceptance alone cannot cover destination
+  data loss. The receiver's unique (organization_id, event_id) row in `received`
+  is itself the posting. For other effects commit the claim and effect together.
+  Validate the trusted producer and tenant before accepting input.
+- Before enabling claims, stop and drain incompatible workers. Inventory and
+  reconcile legacy NULLs against actual destination receipts before replay.
+  Allow coexistence only with the same key, intent and ACK protocol. To roll
+  back, stop new intake, finish all pending sends with compatible workers,
+  reconcile unacknowledged and unread entries, and verify PEL and unsent counts
+  before restoring the old policy. Keep the expanded schema and deduplication
+  records. If required work remains, keep the compatible recovery worker.
+
 ## Required tests
 
 Use Docker. In the framework's `example/` run
@@ -97,7 +138,28 @@ and A → B → A fencing. `test_worker.py` adds PostgreSQL 18, kernel transacti
 separate SQL observer. The publisher is an async test double. These tests do not run
 a downstream SDK, an external receiver or a production polling scheduler.
 
-Correlate stream, group, entry ID, owner, attempt and tenant/event ID with the committed
+`test_recovery.py` adds real destination XADD, XRANGE and a PostgreSQL
+receiver. The test drives the receiver directly from the observed entries.
+It simulates a lost COMMIT reply by raising from AsyncSession.commit after a real
+commit and before SessionProvider sees success. It does not drop network packets.
+The rollback control raises before commit after checking the uncommitted row.
+Check the observer and XPENDING before takeover, then compare after replay:
+
+| Interruption | Before replay | Total XADD attempts / entries / receiver effects |
+|---|---|---|
+| Rollback | No row, no send | 1 / 1 / 1 after a fresh write |
+| Commit reply lost | Pending intent, no analytics | 1 / 1 / 1 |
+| Commit confirmed, before XADD | Pending intent | 1 / 1 / 1 |
+| XADD accepted, before marking | Pending intent and one entry | 2 / 2 / 1 |
+| Mark committed, before ACK | Confirmed intent | 1 / 1 / 1 |
+| XADD denied twice by ACL | Pending intent, no entries | 3 / 1 / 1 after granting XADD |
+
+The SQS callback is an async stub. Assert one logged failure and one committed
+business effect. AWS permissions, SDK retries and remote receipt are untested.
+The callback can be lost if commit confirmation is missing. It has no recovery
+obligation. A separate test transfers ownership while the hook runs.
+
+For the original best-effort handler, correlate stream, group, entry ID, owner, attempt and tenant/event ID with the committed
 ledger delta, publish attempts and completions, receipt outcome, acked flag and current
 PEL owner. Keep sensitive payloads out of logs.
 

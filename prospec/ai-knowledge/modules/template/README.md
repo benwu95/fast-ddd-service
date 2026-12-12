@@ -59,7 +59,7 @@
 
 ## Sub-Modules
 
-- [Service Skill](./service-skill.md) — 服務內 `fast-ddd` skill、opt-in recipe、生成驗收與 kernel 版本檢查。
+- [Service Skill](./service-skill.md) — 服務內 `fast-ddd` skill、opt-in recipe（含 Stream 必要派送）、生成驗收與 kernel 版本檢查。
 
 <!-- prospec:auto-end -->
 

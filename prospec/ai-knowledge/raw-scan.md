@@ -329,7 +329,7 @@ template/
 > non-source ancestor, and both lists are ordered by file volume — a cap keeps the biggest, not the
 > alphabetically first.
 
-- `prospec/` — 70 files: `.md`, `.yaml`, `(no extension)`
+- `prospec/` — 72 files: `.md`, `.yaml`, `(no extension)`
 - `.agents/` — 66 files: `.md`
 - `.claude/` — 66 files: `.md`
 - `example/.agents/skills/fast-ddd/references/recipes/` — 21 files: `.md`
@@ -351,5 +351,5 @@ template/
 
 | Metric | Value |
 |--------|-------|
-| Total files | 943 |
+| Total files | 951 |
 | Directory Tree depth | 10 |

@@ -45,7 +45,7 @@ uv sync --frozen --all-packages --all-groups
 make check
 ```
 
-`make check` 依序執行框架工具檢查、`kernel/` 與 `example/` 各自的 `make check`，以及 `make template-check`（template 與 example 的漂移、skill 參考副本）。修改 template 或 skill 後以 `make template-references` 同步 example；新增或退役骨架檔案時執行 `make template-ownership`。細節見 [框架骨架維護](docs/template-operations.md)。
+日常修改 domain 時可用 `make test-core` 只跑 kernel 與 example 的核心測試。交付前執行 `make check`，平行檢查框架工具、kernel、example、生成服務與 `make template-check`（template 與 example 的漂移、skill 參考副本）。修改 template 或 skill 後以 `make template-references` 同步 example；新增或退役骨架檔案時執行 `make template-ownership`。細節見 [框架骨架維護](docs/template-operations.md)。
 
 ## 文件
 

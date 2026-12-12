@@ -14,7 +14,11 @@ make check
 make template-check
 ```
 
-root `make check` 包含 tooling、kernel、example 與隔離 snapshot drift，不讀取 `prospec/`：tooling 的 `make merge-conflict` 對其餘 tracked 檔案檢查衝突標記，snapshot 也不複製 `prospec/`，因此 `.prospec.yaml` 設定 `test_evidence.exclude_knowledge: true`，archive 改寫 `prospec/specs/` 也不影響結果；example suite 執行 Git／path 產物、更新／衝突、分發、三角色及 Linux 容器驗收。`make template-check` 包含目前未提交、未忽略的修改，原工作目錄不被 recopy。直接執行 checker 而不帶 `--snapshot` 則要求乾淨工作目錄。
+日常修改 domain 時可跑 `make test-core`（兩個 workspace 的 `tests/core`，含 typing contracts）。`make check-kernel` 執行完整 kernel 檢查，`make check-example` 執行 example 的靜態檢查與應用程式測試。單獨重跑 CI 群組可用 `make check-<name>`，例如 `make check-container`。以上皆為局部驗證，交付前跑 `make check`。
+
+完整檢查依 [scripts/check.py](../scripts/check.py) 分組。本機預設同時執行最多 6 組，上限依可用 CPU 數調低。Docker 或記憶體資源有限時用 `CHECK_JOBS=2 make check`。完整與局部檢查均忽略外部 `PYTEST_ADDOPTS`，避免漏跑。每組使用獨立 pytest 暫存目錄，結束後清除並列出耗時。CI 將群組分配給不同 runner，由 `quality` 彙整，任一組失敗即失敗。kernel 與 example 各自檢查 coverage，`tests/template` 另行驗收，新增且未指定群組的 template 測試由 `contracts` 接手。`make -C example check` 仍會循序執行整套 example 測試。
+
+root `make check` 包含 tooling、kernel、example 與隔離 snapshot drift，不讀取 `prospec/`：tooling 的 `make merge-conflict` 對其餘 tracked 檔案檢查衝突標記，snapshot 也不複製 `prospec/`，因此 `.prospec.yaml` 設定 `test_evidence.exclude_knowledge: true`，archive 改寫 `prospec/specs/` 也不影響結果；各 `tests/template` 群組執行 Git／path 產物、更新／衝突、分發、三角色及 Linux 容器驗收。`make template-check` 包含目前未提交、未忽略的修改，原工作目錄不被 recopy。直接執行 checker 而不帶 `--snapshot` 則要求乾淨工作目錄。
 
 snapshot 會將來源 repo 內的 symlink 重新定位到副本內；`prospec/` 以外的來源外連結與逃離副本的連結會被拒絕；`prospec/` 以外不應以 symlink 指向 `prospec/`，快照不複製其目標，連結會懸空。直接 checker 也拒絕解析至 repo 外的 `example`。
 

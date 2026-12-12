@@ -11,6 +11,7 @@
 |------|---------|
 | `copier.yml` | 來源、初始化保護與 answers；隱藏欄位 `kernel_version` 隨 template revision 渲染，`kernel_git_rev` 選用完整 Git commit |
 | `template/` | 三角色、工具與通用測試起始實作 |
+| `scripts/check.py` | root 與 CI 共用分組，example coverage 與生成服務驗收分開執行 |
 | `scripts/check_template.py` | snapshot、唯一漂移判定與 skill 參考副本清單（`REFERENCE_SOURCES`） |
 | `scripts/template-ownership.json` | 框架歷史受管路徑，保留退役偵測 |
 | `scripts/check_versions.py` | plugin manifest、SKILL.md、template、kernel 五個版本來源一致性 |
@@ -41,6 +42,7 @@
 5. 改驗收環境 → `support.PYTHON_VERSION` 與共享 fixtures → Git／path／容器回歸。
 6. 改既有服務的容器 recipe → 固定 lock 與附件 → 重跑 `check-lock.sh` 和兩平台 `smoke.sh` → 更新實測矩陣。
 7. 改 factory profiles 範例 → 固定路由清冊與建構契約 → 在隔離 Copier 服務執行範例 pytest 及 strict `make typecheck`。
+8. 改分組 → 同步 `scripts/check.py` 與 Check matrix，用 `make check-tools` 核對。未分類的 template 測試由 `contracts` 收集。
 
 ## Pitfalls
 

@@ -1,4 +1,6 @@
 import asyncio
+from collections.abc import AsyncIterator, Coroutine
+from functools import wraps
 from importlib.metadata import version
 from inspect import signature
 
@@ -7,8 +9,9 @@ from aiohttp import ClientSession
 
 from .conftest import RedisCase
 from .contract import Identity, Notification
+from .endpoint import socket_endpoint
 from .sdk import ASGIApp, AsyncClient, AsyncRedisManager, AsyncServer, ConnectionError
-from .wire import ROOM, connected, wait_until, wire_client, worker
+from .wire import OWNERS, ROOM, connected, verify_identity, wait_until, wire_client, worker
 
 
 def _heartbeat_tasks() -> set[asyncio.Task[object]]:
@@ -70,8 +73,7 @@ async def test_server_manager_and_client_release_resources(
     assert service_task.done()
     assert live.endpoint.server.eio.sockets == {}
     assert _heartbeat_tasks() <= before
-    await redis_case.wait_for_subscribers(0)
-    assert await redis_case.producer_connections() == 0
+    await redis_case.check_closed()
 
 
 async def test_shutdown_closes_polling_transport_without_a_pending_poll(
@@ -94,8 +96,7 @@ async def test_shutdown_closes_polling_transport_without_a_pending_poll(
 
     assert live.endpoint.server.eio.sockets == {}
     assert _heartbeat_tasks() <= before
-    await redis_case.wait_for_subscribers(0)
-    assert await redis_case.producer_connections() == 0
+    await redis_case.check_closed()
 
 
 @pytest.mark.parametrize("failure", ["timeout", "cancelled", "disconnected"])
@@ -139,3 +140,69 @@ async def test_failed_identity_lookup_discards_pending_namespace_state(
         await wait_until(lambda: not manager.pending_connect)
         assert manager.rooms == {}
         assert not client.client.connected
+
+
+def _wrong_signature(_self: object, _sid: str) -> bool:
+    return False
+
+
+async def _async_check(_self: object, _sid: str, _namespace: str) -> bool:
+    return False
+
+
+class _AsyncCallable:
+    async def __call__(self, _sid: str, _namespace: str) -> bool:
+        return False
+
+
+@wraps(_async_check)
+def _wrapped(self: object, sid: str, namespace: str) -> Coroutine[object, object, bool]:
+    return _async_check(self, sid, namespace)
+
+
+async def _stream(_self: object, _sid: str, _namespace: str) -> AsyncIterator[bool]:
+    yield False
+
+
+@pytest.mark.parametrize(
+    "method", [None, _wrong_signature, _async_check, _AsyncCallable(), _wrapped, _stream]
+)
+async def test_preflight_rejects_an_incompatible_manager(
+    redis_case: RedisCase, method: object, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(AsyncRedisManager, "is_pre_connected", method)
+    before = asyncio.all_tasks()
+    with pytest.raises(RuntimeError, match="is_pre_connected") as caught:
+        async with socket_endpoint(
+            redis_case.producer_url, redis_case.channel, verify=verify_identity, owners=OWNERS.get
+        ):
+            pytest.fail("incompatible endpoint accepted")
+    diagnostic = str(caught.value)
+    for package in ("python-socketio", "python-engineio", "redis"):
+        assert f"{package}=={version(package)}" in diagnostic
+    assert "verified" in diagnostic
+    assert not asyncio.all_tasks() - before
+    await redis_case.check_closed()
+
+
+async def test_shutdown_failure_is_observable(
+    redis_case: RedisCase, caplog: pytest.LogCaptureFixture
+) -> None:
+    started = asyncio.Event()
+
+    async def fail_on_cancel() -> None:
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError as exc:
+            raise RuntimeError("shutdown probe") from exc
+
+    async with socket_endpoint(
+        redis_case.producer_url, redis_case.channel, verify=verify_identity, owners=OWNERS.get
+    ) as endpoint:
+        task = endpoint.server.eio.start_background_task(fail_on_cancel)
+        async with asyncio.timeout(4):
+            await started.wait()
+    assert task.done()
+    assert "shutdown probe" in caplog.text
+    assert await redis_case.producer_connections() == 0

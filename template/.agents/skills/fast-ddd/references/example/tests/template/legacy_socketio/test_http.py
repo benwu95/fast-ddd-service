@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from .command import stage_update
 from .conftest import Database, RedisCase
 from .contract import Identity, Notification, Sender
+from .endpoint import Update
 from .sender import LegacySender
 from .wire import OWNERS, ROOM, connected, worker
 
@@ -29,13 +30,13 @@ class _StalledTransport:
         await asyncio.Event().wait()
 
 
-@pytest.mark.parametrize("outcome", ["commit", "rollback", "timeout"])
-async def test_http_transaction_controls_legacy_delivery(
-    redis_case: RedisCase, database: Database, caplog: pytest.LogCaptureFixture, outcome: str
-) -> None:
-    staged = asyncio.Event()
-    finish = asyncio.Event()
-    observer_at_send: list[tuple[str | None, bool]] = []
+def transaction(
+    database: Database,
+    outcome: str,
+    observer_at_send: list[tuple[str | None, bool]],
+    *,
+    pause: tuple[asyncio.Event, asyncio.Event] | None = None,
+) -> Update:
     sessions = async_sessionmaker(database.writer)
     stalled = LegacySender(_StalledTransport(), timeout=0.05)
 
@@ -48,14 +49,27 @@ async def test_http_transaction_controls_legacy_delivery(
 
         async def operation() -> None:
             await stage_update(identity, notification, owners=OWNERS.get, send=after_commit)
-            staged.set()
-            await finish.wait()
+            if pause is not None:
+                staged, finish = pause
+                staged.set()
+                await finish.wait()
             if outcome == "rollback":
                 raise _RolledBack()
 
         with session_provider_scope(provider):
             await execute(operation)
 
+    return update
+
+
+@pytest.mark.parametrize("outcome", ["commit", "rollback", "timeout"])
+async def test_http_transaction_controls_legacy_delivery(
+    redis_case: RedisCase, database: Database, caplog: pytest.LogCaptureFixture, outcome: str
+) -> None:
+    staged = asyncio.Event()
+    finish = asyncio.Event()
+    observer_at_send: list[tuple[str | None, bool]] = []
+    update = transaction(database, outcome, observer_at_send, pause=(staged, finish))
     update_id = uuid4().hex
     body = {"updateId": update_id, "note": "Ready"}
     async with (

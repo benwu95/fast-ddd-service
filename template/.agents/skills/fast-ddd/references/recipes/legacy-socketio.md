@@ -24,6 +24,47 @@ new clients that can use the kernel's RabbitMQ and WebSocket contract, use
   `references/example/tests/template/legacy_socketio/sdk.pyi` with the adapter. Keep strict
   Pyright and recheck the boundary when updating either SDK.
 
+## Check the deployed SDK before switching traffic
+
+In an isolated copy of the service, keep its lock and run the following from the
+service root before adding the test dependencies below. Use the same Python
+environment as the server. The probe creates no listener and accepts no requests.
+
+~~~sh
+uv run --frozen python - <<'PROBE'
+import asyncio
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(".agents/skills/fast-ddd/references/example/tests/template").resolve()))
+from legacy_socketio.endpoint import socket_endpoint
+
+async def reject(token):
+    return None
+
+async def probe():
+    async with socket_endpoint("redis://127.0.0.1:1", "probe", verify=reject, owners={}.get):
+        print("manager supports the sample connect cleanup")
+
+asyncio.run(probe())
+PROBE
+~~~
+
+The endpoint checks the actual manager before constructing the server. Its cleanup
+requires `is_pre_connected(sid, namespace)` to return False synchronously for an
+unknown SID on a fresh manager. A missing, async or
+incompatible method stops startup and reports installed and verified versions.
+The lifecycle suite also inspects `pending_connect` on the pinned SDK for leaks.
+That field is a test observation. A write-only emitter has no connect handler.
+
+For example, python-socketio 5.16.3 lacks the required method. Other adapters can
+have different contracts. Preserve the original baseline, upgrade only the SDK
+in another isolated copy, then compare with the pinned combination below. Run the probe and the service's real acceptance matrix separately on
+each lock. A refused probe rules out this sample on that lock. It does not
+prevent an existing service from testing its own adapter. The upstream suite
+below checks exact pins. Run it in a separate disposable copy only, keeping
+the baseline and upgrade locks intact. A probe cannot verify SDK semantics. Roll back the adapter and lock together if the service matrix regresses.
+Keep the service's deployment dependencies and the kernel's optional extras separate.
+
 ## Steps
 
 1. **Preserve the wire and authorization.** Use the existing Socket.IO path and namespace on
@@ -76,7 +117,7 @@ uv run --frozen python -m pytest -c pytest.ini -q tests/template/legacy_socketio
 uv run --frozen pyright --project pyrightconfig.json tests/template/legacy_socketio
 ~~~
 
-From a generated service, install the sample's optional test dependencies and copy its package.
+In a disposable generated service, install the pinned test dependencies and copy the package.
 Add the service's actual server dependencies to its runtime group when adopting the adapter.
 
 ~~~sh
@@ -106,4 +147,49 @@ Check that the original Redis listener still receives after the denial is remove
 asserts no send before commit, visible PostgreSQL data when the hook sends, and no row or event
 after rollback. A stalled send tests the hook timeout with committed data still visible. Close the
 test clients and workers, then check the listener tasks, Redis connections, and client sessions.
-Run the service's usual checks after applying the recipe.
+### Repeat on the adopting service
+
+Record a separate result for the real namespace. The sample uses `/legacy` and
+cannot establish compatibility with a service's own handlers. Use isolated
+PostgreSQL and Redis instances, two live workers on distinct ports, and synthetic
+credentials. Run the Cartesian product below with fresh state for each case.
+
+| Axis | Values |
+| --- | --- |
+| Transport | polling, WebSocket |
+| HTTP writer | worker hosting the target, other worker |
+| Transaction | commit, forced rollback at commit |
+| Producer ACL | PUBLISH allowed, only PUBLISH denied |
+
+1. Start collecting handler logs, task failures and unhandled event-loop exceptions
+   before connect. Keep collecting through disconnect and shutdown. Check task
+   outcomes after their waiters finish. Include failures during cancellation.
+   Do not clear earlier records to isolate the HTTP request.
+2. For a Participant contract, create active seats for the target, another person
+   in the lesson and a different tenant. Use distinct personal IDs when rooms
+   are raw IDs. Obtain each socket token through the service's seat endpoint.
+   Verify the signed identity against the seat. Pass the same token on connect
+   and in `join_lesson` on `/participant`. Inspect the saved session, lesson,
+   SID and personal room membership in the manager. A join ACK alone cannot
+   establish membership. Never assign rooms from the test.
+3. Perform the real authenticated HTTP points write. Force rollback with a
+   deferred test constraint and confirm the handler reached the write. Read
+   history and ledger on a separate DB connection. Rollback must produce no
+   change, PUBLISH or notification. On commit compare `student_points` and
+   its exact payload against the service contract and the receipt table above.
+   Check all three clients for extra deliveries. Other tenants receive none.
+4. Check successful and rejected PUBLISH counts, expected retry and give-up logs
+   separately from unexpected errors. Restore permissions on the original account
+   and issue another write from that same producer to a remote recipient.
+   Confirm exactly one receipt there and none elsewhere, without restarting listeners.
+5. Disconnect normally. Check that rooms, SID state and connection-specific
+   capabilities are gone. Distinguish retained data such as a client hash with
+   a 24-hour TTL from connection state. Record subscriber and producer connection
+   counts immediately after shutdown, then enforce a declared deadline for both
+   to reach zero (four seconds in the sample). Fail on any unhandled background
+   error, even when HTTP and receipt assertions passed.
+
+Keep the service runner and deployment configuration outside the framework.
+Record the tested lock, source revision, case outcomes, unexpected errors and
+cleanup times without tokens or personal data. Run the service's usual checks
+after applying the recipe.

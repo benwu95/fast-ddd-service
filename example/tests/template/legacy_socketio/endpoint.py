@@ -3,6 +3,8 @@ import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable, Coroutine, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
+from importlib.metadata import version
+from inspect import isasyncgen, iscoroutine
 from typing import Annotated, cast, override
 
 from fast_ddd.serialization import to_camel
@@ -44,8 +46,13 @@ class _EngineIO(EngineIOServer):
     ) -> asyncio.Task[object]:
         task = super().start_background_task(target, *args, **kwargs)
         self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
+        task.add_done_callback(self._finished)
         return task
+
+    def _finished(self, task: asyncio.Task[object]) -> None:
+        self._tasks.discard(task)
+        if not task.cancelled() and (error := task.exception()) is not None:
+            _LOG.error("Engine.IO background task failed", exc_info=error)
 
     async def stop_remaining_tasks(self) -> None:
         tasks = tuple(self._tasks)
@@ -182,6 +189,34 @@ async def _close_transports(server: AsyncServer) -> None:
         sockets.clear()
 
 
+async def _check_manager(manager: AsyncRedisManager) -> None:
+    check = getattr(manager, "is_pre_connected", None)
+    if callable(check):
+        try:
+            # An unused SID must synchronously report no pending connection.
+            result: object = check("preflight", NAMESPACE)
+        except Exception:
+            pass
+        else:
+            if result is False:
+                return
+            if iscoroutine(result):
+                result.close()
+            elif isasyncgen(result):
+                await result.aclose()
+            elif isinstance(result, asyncio.Future):
+                result.cancel()
+                await asyncio.gather(cast(asyncio.Future[object], result), return_exceptions=True)
+    installed = ", ".join(
+        f"{name}=={version(name)}" for name in ("python-socketio", "python-engineio", "redis")
+    )
+    raise RuntimeError(
+        "Socket.IO requires synchronous manager.is_pre_connected(sid, namespace). "
+        f"Installed: {installed}. "
+        "Last verified: python-socketio==5.18.1, python-engineio==4.15.1, redis==7.4.0"
+    )
+
+
 @asynccontextmanager
 async def socket_endpoint(
     url: str,
@@ -195,6 +230,7 @@ async def socket_endpoint(
 ) -> AsyncGenerator[Endpoint]:
     async with AsyncExitStack() as background, AsyncExitStack() as stack:
         manager = await stack.enter_async_context(managed_redis(url, channel))
+        await _check_manager(manager)
         server = _SocketServer(
             client_manager=manager,
             async_mode="asgi",

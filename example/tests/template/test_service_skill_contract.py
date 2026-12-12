@@ -41,6 +41,7 @@ RECIPES = (
     "staged-postgresql-write-functions",
     "brownfield-redis-cache",
     "brownfield-transaction-side-effects",
+    "durable-multi-step-dispatch",
 )
 RECIPE_SECTIONS = ("When to use", "Files to change", "Steps", "Required tests")
 RECIPE_KERNEL_APIS = {
@@ -99,6 +100,9 @@ LEGACY_IDENTITY_RULES = (
     ("time-and-serialization", "Serialization"),
     ("testing", "Test infrastructure"),
 )
+RECIPE_STEPS_KERNEL_APIS = {
+    "durable-multi-step-dispatch": ("build_worker", "enqueue", "execute", "task"),
+}
 LEGACY_IDENTITY_ROUTE = "references/recipes/legacy-identity.md"
 BROWNFIELD_BOUNDARIES = (
     "Split DDL",
@@ -476,6 +480,10 @@ def test_recipe_kernel_names_and_keywords_exist(name: str) -> None:
 
     assert unknown == []
     assert set(RECIPE_KERNEL_APIS.get(name, ())) <= checked
+    if required_in_steps := RECIPE_STEPS_KERNEL_APIS.get(name):
+        assert set(required_in_steps) <= {
+            call for call, _, _ in kernel_calls(section(text, "Steps"))
+        }
 
 
 def test_recipe_kernel_check_rejects_unknown_keywords() -> None:

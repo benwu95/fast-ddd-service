@@ -7,7 +7,8 @@ external systems already depend on when each side effect runs and how failures s
 the command. Take a baseline against the deployed command and SDK versions before moving each
 call. Use the standard hook directly for independent after-commit work whose ordinary failures
 are logged and whose later hooks continue. Establish the legacy behavior first if delivery or
-caller-visible outcomes are unknown.
+caller-visible outcomes are unknown. When a worker must resume ordered delivery after a
+process interruption, use `references/recipes/durable-multi-step-dispatch.md`.
 
 ## Files to change
 

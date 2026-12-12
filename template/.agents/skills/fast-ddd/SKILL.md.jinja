@@ -63,6 +63,7 @@ Recipes add features that no workflow generates by default. Use one only when th
 | Read tailored service-owned scalar/DTO projections from a brownfield PostgreSQL schema while preserving contracts and verifying plans and benchmarks | `references/recipes/brownfield-read-projection.md` |
 | Stage a service-owned PostgreSQL write function while legacy and new writers coexist | `references/recipes/staged-postgresql-write-functions.md` |
 | Take over an existing Redis cache during a mixed-version deployment | `references/recipes/brownfield-redis-cache.md` |
+| Take over a Redis Stream worker and preserve pending ownership | `references/recipes/redis-stream-consumer.md` |
 | Preserve an existing command's transaction timing, failure and cancellation for external side effects | `references/recipes/brownfield-transaction-side-effects.md` |
 | Read the first committed result and resume ordered dispatch | `references/recipes/durable-multi-step-dispatch.md` |
 

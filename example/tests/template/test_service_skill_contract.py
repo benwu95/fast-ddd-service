@@ -41,6 +41,7 @@ RECIPES = (
     "brownfield-read-projection",
     "staged-postgresql-write-functions",
     "brownfield-redis-cache",
+    "redis-stream-consumer",
     "brownfield-transaction-side-effects",
     "durable-multi-step-dispatch",
 )
@@ -103,6 +104,12 @@ LEGACY_IDENTITY_RULES = (
     ("testing", "Test infrastructure"),
 )
 RECIPE_STEPS_KERNEL_APIS = {
+    "redis-stream-consumer": (
+        "after_commit",
+        "execute",
+        "session_provider_scope",
+        "unit_of_work_context",
+    ),
     "durable-multi-step-dispatch": ("build_worker", "enqueue", "execute", "task"),
 }
 LEGACY_IDENTITY_ROUTE = "references/recipes/legacy-identity.md"
@@ -486,6 +493,13 @@ def test_recipe_kernel_names_and_keywords_exist(name: str) -> None:
         assert set(required_in_steps) <= {
             call for call, _, _ in kernel_calls(section(text, "Steps"))
         }
+
+
+def test_mq_workflow_routes_redis_streams_to_the_service_owned_port() -> None:
+    workflow = (SKILL_DIR / "references/workflows/mq-consumer.md").read_text()
+    assert "references/recipes/redis-stream-consumer.md" in REFERENCE_PATH.findall(
+        section(workflow, "When to use")
+    )
 
 
 def test_recipe_kernel_check_rejects_unknown_keywords() -> None:

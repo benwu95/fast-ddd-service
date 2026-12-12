@@ -3,7 +3,7 @@ feature: service-template
 status: active
 last_updated: 2026-12-12
 story_count: 12
-req_count: 31
+req_count: 32
 ---
 
 # service-template
@@ -258,6 +258,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 框架或隔離生成服務執行父子項原子批次套件，THEN 可重跑整組提交與復原、雙連線同鍵重試、Redis 標記及提交後通知驗收。
 - WHEN 框架或隔離生成服務執行多步驟派送套件，THEN 可重跑同交易排程、首次結果讀回、回執遺失及 lease 接手驗收。
 - WHEN 框架或隔離生成服務執行既有 Socket.IO 接管套件，THEN 可重跑 polling／WebSocket 的授權、Redis 跨 worker 收件、提交與 rollback，以及資源關閉驗收。
+- WHEN 框架或隔離生成服務執行 Redis Stream 接管套件，THEN 可重跑群組沿用、換手、條件 ACK、冪等重送與關機驗收。
 
 #### REQ-TEMPLATE-013: skill 的非預設功能 recipe
 服務內的 `fast-ddd` 以 recipe 提供非預設功能的做法，使用者要求時才加入服務。
@@ -272,6 +273,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 使用者要求同一交易建立共同父項及其子項，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-029 的對應 recipe。
 - WHEN 使用者要求業務提交後可讀回首次結果並恢復有序派送，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-030 的對應 recipe。
 - WHEN 使用者要求在採用 kernel 交易時保留既有 Socket.IO 用戶端協定，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-031 的接管 recipe。
+- WHEN 使用者要求接管既有 Redis Stream worker，THEN skill 經 Recipes 表找到 REQ-TEMPLATE-032 的接管 recipe。
 - WHEN 檢查 recipe，THEN Recipes 表所列的每份 recipe 都有採用時機、修改範圍、步驟與必要測試，引用的路徑、測試名稱、kernel 名稱與關鍵字參數都存在。
 - WHEN 依 export recipe 匯出，THEN 匯出筆數有上限，超過時整個請求以 422 拒絕且不截斷，試算表中的字串一律寫成文字而非公式。
 
@@ -395,6 +397,16 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 ---
 
+#### REQ-TEMPLATE-032: Redis Stream 群組接管與條件確認
+服務內的 `fast-ddd` 提供可選的 Redis Stream 接管 recipe 與合成測試，分開觀察業務提交、發送與 ACK。
+- WHEN 兩個 consumer 使用新建、既有或經核准重建的群組，THEN 從 `$` 建立的群組略過既有訊息，沿用群組保留游標與 PEL，重建則失去舊的 PEL。
+- WHEN 分頁收回 pending 訊息，THEN 空頁仍依游標繼續。heartbeat 與 ACK 均以 owner 和投遞次數為條件，舊的投遞嘗試無法續租或確認，即使訊息再度回到同名 consumer。
+- WHEN 在 PostgreSQL 提交後、ACK 前換手，THEN 分別驗證業務資料、publisher 替身與 PEL。舊 owner 無法確認，新 owner 重送後可確認，同一租戶的同一事件只入帳一次。
+- WHEN 同一群組處理兩種事件、失敗重送或取消，THEN 用盡重試次數後仍處理後續訊息。關機時只移除沒有 pending 訊息的 consumer，保留未確認工作供接手。
+- WHEN 框架或隔離生成服務執行參考套件，THEN 可重跑真實 Redis 與 PostgreSQL 驗收，recipe 說明替身、觀測欄位與接管條件。
+
+---
+
 ### US-11: 驗證既有服務的角色建置 [P0]
 
 作為接管 Python 服務的維運開發者，我要以可重跑的範例檢查相依、建置來源與各角色的映像，以便在部署前發現解析、安裝及啟動差異。
@@ -478,6 +490,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-12 | add-redis-stream-consumer | ADDED REQ-TEMPLATE-032; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-032, REQ-TEMPLATE-013 |
 | 2026-12-12 | add-legacy-socketio-recipe | ADDED REQ-TEMPLATE-031; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-031, REQ-TEMPLATE-013 |
 | 2026-12-12 | parallelize-checks | MODIFIED REQ-TEMPLATE-007 | REQ-TEMPLATE-007 |
 | 2026-12-12 | durable-multi-step-dispatch | ADDED REQ-TEMPLATE-030; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-030, REQ-TEMPLATE-013 |

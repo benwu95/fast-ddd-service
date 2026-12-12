@@ -22,10 +22,10 @@ FILES = {
     "bootstrap": ("migration_bootstrap", "runtime_collection", "runtime_generation"),
     "identity": ("legacy_identity_recipe", "app_lib_recipe"),
     "recipes": (
-        "atomic_parent_child_batch_recipe",
         "brownfield_factory_profiles",
         "durable_multi_step_dispatch_recipe",
         "http_sql_recipe",
+        "redis_recipes",
         "transaction_side_effects_recipe",
     ),
     "generation": ("configuration", "generation", "skill_directory"),

@@ -72,6 +72,7 @@ def test_framework_check_runs_template_tools_and_drift() -> None:
 
 def test_ci_requires_every_local_suite_and_propagates_failure(tmp_path: Path) -> None:
     jobs = yaml.safe_load((ROOT / ".github/workflows/check.yml").read_text())["jobs"]
+    assert jobs["suite"]["strategy"]["max-parallel"] == 8
     assert jobs["suite"]["strategy"]["matrix"] == {"name": list(SUITES)}
     assert set(SUITES) == {"kernel", "example", "tooling", *TEMPLATE_ARGS}
     assert SUITES["kernel"] == [["make", "-C", "kernel", "check"]]

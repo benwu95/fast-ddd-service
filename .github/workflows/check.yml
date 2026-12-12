@@ -13,6 +13,7 @@ jobs:
   suite:
     strategy:
       fail-fast: false
+      max-parallel: 8
       matrix:
         name:
           - kernel

@@ -66,6 +66,7 @@ Recipes add features that no workflow generates by default. Use one only when th
 | Take over a Redis Stream worker and preserve pending ownership | `references/recipes/redis-stream-consumer.md` |
 | Preserve an existing command's transaction timing, failure and cancellation for external side effects | `references/recipes/brownfield-transaction-side-effects.md` |
 | Read the first committed result and resume ordered dispatch | `references/recipes/durable-multi-step-dispatch.md` |
+| Preserve Prometheus scrape contracts for HTTP services and workers | `references/recipes/brownfield-prometheus.md` |
 
 ## Rules
 

@@ -10,12 +10,11 @@
 
 | File | Purpose |
 |------|---------|
-| `template/.agents/skills/` | 服務內 skill（目前為 `fast-ddd/`）；`template/.claude/skills` 是指向整個 `../.agents/skills` 的 symlink |
-| `template/.agents/skills/fast-ddd/` | SKILL.md 索引、`references/`（workflows、rules、decisions、example 副本）與 `scripts/check_kernel_version.py` |
-| `template/.agents/skills/fast-ddd/references/recipes/` | `legacy-socketio.md` 等選用 recipe |
+| `template/.agents/skills/` | `.claude/skills` symlink 的目標。`fast-ddd/` 含 SKILL.md 索引、`references/`（workflows、rules、decisions、example、選用 recipes 如 `legacy-socketio.md`）與 `scripts/check_kernel_version.py` |
 | `example/tests/template/test_service_skill_contract.py` | skill 結構、引用與參考副本檢查 |
 | `example/tests/template/test_http_sql_recipe.py` | 對生成服務套用 HTTP／PostgreSQL recipe，驗證 migrations、認證、資料庫故障與資源關閉 |
 | `example/tests/template/test_legacy_identity_recipe.py` | 對生成服務套用 legacy identity recipe，執行服務 `make check`，並驗證三種刻意差異使指名的服務測試失敗 |
+| `example/tests/template/brownfield_prometheus/` | 授權 scrape、worker 計數、雙程序及 pool 驗收 |
 | `example/tests/template/brownfield_http_policy/` | HTTP policy 的 ASGI 驗收來源 |
 | `example/tests/template/brownfield_read_projection/` | scalar／DTO 投影、SQL 診斷與 A/A + A/B 基準來源 |
 | `example/tests/template/brownfield_redis_cache/` | Redis cache 混合版本驗收 |

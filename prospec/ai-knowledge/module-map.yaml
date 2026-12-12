@@ -22,8 +22,8 @@ modules:
         - template
         - plugin
       used_by: []
-    last_verified: 2026-12-12T08:12:54.747Z
-    source_digest: source-v1:5c60058c319222fd2cd45f9673b6a0d3f18752f7843550d57e5dddc43b730a26
+    last_verified: 2026-12-12T08:21:17.389Z
+    source_digest: source-v1:1cffa1cde20c10fc83a09ed6583f47250e55853934a144828408c08f37742c5f
   - name: kernel
     description: 可安裝的 DDD 共用套件，提供 core、adapter、port 與 devtools
     paths:
@@ -76,6 +76,7 @@ modules:
       - drift
       - Docker
       - Redis cache
+      - Prometheus
     aliases:
       - 服務骨架
       - 客製化
@@ -87,8 +88,8 @@ modules:
       used_by:
         - example
         - plugin
-    last_verified: 2026-12-12T08:12:54.747Z
-    source_digest: source-v1:3a33f41b895f9060d0c3e0ee1c5aee84b0cbb1ad00e7c09531f4ac9a40ba303b
+    last_verified: 2026-12-12T08:21:17.389Z
+    source_digest: source-v1:f33aa5e7c2eab25ba6f9c4342e6872ec7241fc0e6c890764cc3caca8bb3119bd
   - name: plugin
     description: 以 Claude Code、Codex 與 agy 共用的 plugin 交付只能手動呼叫的 fast-ddd-init
     paths:

@@ -148,6 +148,11 @@ example/
               port/
               template/
                 atomic_parent_child_batch/
+                brownfield/
+                  schema/
+                  seed/
+                  shared_process/
+                  shared_seed/
                 brownfield_http_policy/
                 brownfield_prometheus/
                 brownfield_read_projection/
@@ -201,6 +206,8 @@ example/
       brownfield/
         schema/
         seed/
+        shared_process/
+        shared_seed/
       brownfield_http_policy/
       brownfield_prometheus/
       brownfield_read_projection/
@@ -282,6 +289,11 @@ template/
               port/
               template/
                 atomic_parent_child_batch/
+                brownfield/
+                  schema/
+                  seed/
+                  shared_process/
+                  shared_seed/
                 brownfield_http_policy/
                 brownfield_prometheus/
                 brownfield_read_projection/
@@ -351,5 +363,5 @@ template/
 
 | Metric | Value |
 |--------|-------|
-| Total files | 943 |
+| Total files | 962 |
 | Directory Tree depth | 10 |

@@ -298,6 +298,10 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 服務的 migration 測試以原始資料庫的接管 schemas pg_dump 匯出對照重建結果，THEN pg_dump（`--no-owner --no-privileges`）印出的 DDL 差異使測試失敗（只濾掉 `--` 註解行與 `\restrict`／`\unrestrict` 行），比對不推進 sequence counters，原始匯出與測試的 PostgreSQL major 不同時測試失敗。
 - WHEN 既有系統不符 recipe 的四項前提，THEN recipe 判定不適用。
 - WHEN 框架 CI 對產生的服務套用 recipe 的 patch，THEN 服務的 `make check` 通過，刻意的 model 或 revision 差異使服務的 migration 測試失敗；以預設答案產生的服務不受影響。
+- WHEN 共用 schema 由主線與兩條獨立副路徑各自管理版本及業務表，THEN 盤點歷史與歸屬後只將主線升至 service 與 kernel heads，保留原 version table、既有表 OID、資料及副路徑版本。
+- WHEN 從空庫依序重播各路徑，THEN 以完整 catalog、資料與版本核對部署狀態，偵測目標 drift。接管點以上往返成功，越過 rollback floor 失敗，逐步確認副路徑 OID、資料及版本不變。
+- WHEN 無法確認歸屬、發生衝突或嘗試越界變更，THEN 共用流程在修改前拒絕未知及衝突歸屬，阻擋越界操作，指出物件和原因並比對快照。autogenerate 與升降版使用相同邊界。
+- WHEN 框架驗收共用流程，THEN 在隔離生成服務測試以上案例，保留獨立 schema 的 migration suite、template drift 與 make check。
 
 ---
 
@@ -517,6 +521,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-12 | extend-shared-schema-takeover | MODIFIED REQ-TEMPLATE-015 | REQ-TEMPLATE-015 |
 | 2026-12-12 | brownfield-sqs-worker | ADDED REQ-TEMPLATE-034; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-034, REQ-TEMPLATE-013 |
 | 2026-12-12 | preserve-prometheus-scrape | ADDED REQ-TEMPLATE-033; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-033, REQ-TEMPLATE-013 |
 | 2026-12-12 | add-redis-stream-consumer | ADDED REQ-TEMPLATE-032; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-032, REQ-TEMPLATE-013 |

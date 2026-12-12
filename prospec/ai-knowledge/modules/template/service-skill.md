@@ -16,13 +16,13 @@
 | `example/tests/template/test_service_skill_contract.py` | skill 結構、引用與參考副本檢查 |
 | `example/tests/template/test_http_sql_recipe.py` | 對生成服務套用 HTTP／PostgreSQL recipe，驗證 migrations、認證、資料庫故障與資源關閉 |
 | `example/tests/template/test_legacy_identity_recipe.py` | 對生成服務套用 legacy identity recipe，執行服務 `make check`，並驗證三種刻意差異使指名的服務測試失敗 |
-| `example/tests/template/brownfield_http_policy/` | 接管 HTTP policy 的 ASGI 契約驗收，為 recipe Python 檔的 canonical 來源 |
-| `example/tests/template/brownfield_read_projection/` | 既有 schema scalar／DTO 投影、SQL／`EXPLAIN ANALYZE` 診斷與 A/A + A/B 基準套件的 canonical 來源 |
-| `example/tests/template/brownfield_redis_cache/` | Redis 混合版本驗收來源 |
-| `example/tests/template/atomic_parent_child_batch/` | 父子批次的 PostgreSQL／Redis 驗收來源 |
+| `example/tests/template/brownfield_http_policy/` | HTTP policy 的 ASGI 驗收來源 |
+| `example/tests/template/brownfield_read_projection/` | scalar／DTO 投影、SQL 診斷與 A/A + A/B 基準來源 |
+| `example/tests/template/brownfield_redis_cache/` | Redis cache 混合版本驗收 |
+| `example/tests/template/atomic_parent_child_batch/`、`redis_stream_consumer/` | 父子批次、Stream 換手與 ACK，生成驗收見 `test_redis_recipes.py` |
 | `example/tests/template/brownfield_transaction_side_effects/` | 交易副作用接管驗收 |
 | `example/tests/template/durable_multi_step_dispatch/` | PostgreSQL／TaskQueue 派送恢復驗收 |
-| `example/tests/template/brownfield_write_verification/` | 原 Alembic revision、asyncpg 寫入與兩版 writer 鎖配對驗證的 canonical 來源 |
+| `example/tests/template/brownfield_write_verification/` | Alembic、asyncpg 寫入與雙版 writer 鎖驗收來源 |
 | `example/tests/template/write_function_rollout/` | PostgreSQL 寫入函式接管驗收 |
 | `example/tests/template/test_kernel_version_check.py` | 版本檢查腳本的行為與 `make` 介面 |
 

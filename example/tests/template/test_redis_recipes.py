@@ -9,11 +9,12 @@ from tests.template.support import run, service_copy
 
 
 @pytest.mark.parametrize("generated_service", ["path"], indirect=True)
-def test_atomic_parent_child_batch_recipe_in_generated_service(
-    generated_service: Path, tmp_path: Path
+@pytest.mark.parametrize("recipe", ["atomic_parent_child_batch", "redis_stream_consumer"])
+def test_redis_recipe_in_generated_service(
+    generated_service: Path, tmp_path: Path, recipe: str
 ) -> None:
     service = service_copy(generated_service, tmp_path / "service")
-    package = tmp_path / "atomic_parent_child_batch"
+    package = tmp_path / recipe
     source = service / ".agents/skills/fast-ddd/references/example/tests/template" / package.name
     copytree(source, package)
 

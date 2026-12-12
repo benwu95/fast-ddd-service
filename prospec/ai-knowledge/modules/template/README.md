@@ -43,7 +43,7 @@
 6. 改既有服務的容器 recipe → 固定 lock 與附件 → 重跑 `check-lock.sh` 和兩平台 `smoke.sh` → 更新實測矩陣。
 7. 改 factory profiles 範例 → 固定路由清冊與建構契約 → 在隔離 Copier 服務執行範例 pytest 及 strict `make typecheck`。
 8. 改分組 → 同步 `scripts/check.py` 與 Check matrix，用 `make check-tools` 核對。未分類的 template 測試由 `contracts` 收集。
-9. 改既有 Socket.IO 接管 → `example/tests/template/legacy_socketio/` → `make template-references` → 從隔離生成服務重跑 Redis／PostgreSQL 驗收與 strict Pyright。
+9. 改既有 Socket.IO 接管與 manager 啟動檢查 → `example/tests/template/legacy_socketio/` → `make template-references` → 從隔離生成服務重跑 16 組連線、交易與通知驗收與 strict Pyright。
 
 ## Pitfalls
 
@@ -59,7 +59,7 @@
 
 ## Sub-Modules
 
-- [Service Skill](./service-skill.md) — 服務內 `fast-ddd` skill、opt-in recipe、生成驗收與 kernel 版本檢查。
+- [Service Skill](./service-skill.md) — 服務內 `fast-ddd` skill、opt-in recipe（含 Stream 必要派送）、生成驗收與 kernel 版本檢查。
 
 <!-- prospec:auto-end -->
 

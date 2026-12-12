@@ -42,7 +42,7 @@ async def client(redis_server: DockerContainer) -> AsyncIterator[Redis]:
         socket_timeout=2,
         retry=Retry(NoBackoff(), 0),
     ) as redis:
-        await redis.delete(KEY)
+        await redis.delete(KEY, "postings")
         yield redis
 
 
@@ -78,11 +78,22 @@ async def database(stream_postgres: PostgresContainer) -> AsyncIterator[Database
                     organization_id uuid NOT NULL,
                     event_id uuid NOT NULL,
                     delta integer NOT NULL CHECK (delta <> 0),
+                    dispatched boolean,
                     PRIMARY KEY (organization_id, event_id)
                 )
             """)
             )
-            await connection.execute(text("TRUNCATE ledger"))
+            await connection.execute(
+                text("""
+                CREATE TABLE IF NOT EXISTS received (
+                    organization_id uuid NOT NULL,
+                    event_id uuid NOT NULL,
+                    delta integer NOT NULL,
+                    PRIMARY KEY (organization_id, event_id)
+                )
+            """)
+            )
+            await connection.execute(text("TRUNCATE ledger, received"))
         async with engine.connect() as observer:
             yield Database(async_sessionmaker(engine), observer)
     finally:

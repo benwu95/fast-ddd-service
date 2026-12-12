@@ -30,14 +30,25 @@ class RedisCase:
         command = "+publish" if allowed else "-publish"
         await cast(_Commands, self.redis).execute_command("ACL", "SETUSER", self.user, command)
 
+    async def subscribers(self) -> int:
+        [(channel, count)] = cast(
+            list[tuple[bytes, int]],
+            await cast(_Commands, self.redis).execute_command("PUBSUB NUMSUB", self.channel),
+        )
+        assert channel == self.channel.encode()
+        return count
+
     async def wait_for_subscribers(self, expected: int) -> None:
         async with asyncio.timeout(4):
-            while True:
-                result = await cast(_Commands, self.redis).execute_command(
-                    "PUBSUB NUMSUB", self.channel
-                )
-                if result == [(self.channel.encode(), expected)]:
-                    return
+            while await self.subscribers() != expected:  # noqa: ASYNC110 - remote Redis state
+                await asyncio.sleep(0.02)
+
+    async def check_closed(self) -> None:
+        async with asyncio.timeout(4):
+            subscribers = await self.subscribers()
+            producers = await self.producer_connections()
+            print(f"at shutdown: subscribers={subscribers}, producer connections={producers}")
+            while await self.subscribers() or await self.producer_connections():  # noqa: ASYNC110
                 await asyncio.sleep(0.02)
 
     async def publish_counts(self) -> tuple[int, int]:

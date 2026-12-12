@@ -22,7 +22,7 @@ _IDENTITIES = {
 }
 
 
-async def _verify(token: str) -> Identity | None:
+async def verify_identity(token: str) -> Identity | None:
     return _IDENTITIES.get(token)
 
 
@@ -44,7 +44,7 @@ async def worker(
     channel: str,
     *,
     update: Update | None = None,
-    verify: VerifyIdentity = _verify,
+    verify: VerifyIdentity = verify_identity,
     ping_interval: int = 1,
 ) -> AsyncGenerator[Worker]:
     async with socket_endpoint(
@@ -62,7 +62,8 @@ async def worker(
                 host="127.0.0.1",
                 port=0,
                 ws="wsproto",
-                log_level="warning",
+                log_config=None,
+                access_log=False,
                 timeout_graceful_shutdown=4,
             ),
         )

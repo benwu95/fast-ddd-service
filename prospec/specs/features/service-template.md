@@ -402,6 +402,9 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 採用服務核對部署的 SDK 版本，THEN recipe 指引以相同的故障配對，逐案對照 SDK 回傳或例外、重試／log 與真實用戶端 receipt。
 - WHEN 經認證的 HTTP 寫入處於外層交易中，THEN 提交前未發送，成功提交後才發送且獨立的 PostgreSQL 連線可讀到資料。Rollback 時資料及事件皆不出現。送出逾時時，範例記錄 hook 失敗，HTTP 完成且已提交資料仍可讀取。
 - WHEN 範例關閉，THEN 測試驗證 Socket.IO server、manager listener、Redis 資源與 client session 均釋放。框架和隔離生成服務可重跑驗收與 strict Pyright，root `make check` 驗證既有 RabbitMQ／WebSocket、生成產物及 skill 參考副本。
+- WHEN 選配 endpoint 缺少可同步呼叫的 is_pre_connected(sid, namespace)，THEN 接受流量前拒絕、列出缺少的能力、偵測版本與已驗證組合，釋放資源且不要求測試專用的 pending_connect。
+- WHEN 交叉 polling／WebSocket、同／跨 worker、commit／rollback、允許／拒絕 PUBLISH，THEN 16 組逐案核對獨立 PostgreSQL、收件人與次數、跨租戶及回滾零收件、發布恢復及斷線清理。從連線前到關閉後的非預期 handler 或 task 例外使驗收失敗，記錄即時連線數並限時確認 subscriber、producer 歸零。
+- WHEN 既有服務驗收接管，THEN 依 recipe 用原 lock 與隔離升級環境檢查介面，對實際 namespace 以相符 token 授權 join 到個人 room，再做 HTTP 寫入、通知與正常斷線，區分 TTL 資料。分開記錄實際 16 組矩陣與上游範例結果，不將私有程式或部署設定帶入上游 CI。
 
 ---
 
@@ -412,6 +415,10 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 在 PostgreSQL 提交後、ACK 前換手，THEN 分別驗證業務資料、publisher 替身與 PEL。舊 owner 無法確認，新 owner 重送後可確認，同一租戶的同一事件只入帳一次。
 - WHEN 同一群組處理兩種事件、失敗重送或取消，THEN 用盡重試次數後仍處理後續訊息。關機時只移除沒有 pending 訊息的 consumer，保留未確認工作供接手。
 - WHEN 框架或隔離生成服務執行參考套件，THEN 可重跑真實 Redis 與 PostgreSQL 驗收，recipe 說明替身、觀測欄位與接管條件。
+- WHEN 選擇必要派送並在回滾、提交確認遺失、確認後派送前、XADD 已接受但未記錄或記錄後 ACK 前中斷，THEN 獨立 PostgreSQL 連線確認回滾不派送、已提交可恢復。分開量測嘗試與 Stream 筆數，業務與接收端每租戶事件只生效一次。
+- WHEN 必要派送遇到換手、XADD 權限被拒或投遞預算用盡，THEN 舊持有者無法確認，未確認的工作可在權限恢復後補送再條件 ACK。SQS 分析替身失敗有紀錄且不重做業務。
+- WHEN 必要派送重遇同一租戶事件鍵，THEN 同輸入讀回首次結果，異值或缺少意圖的舊資料拒絕派送與 ACK。不同租戶可共用事件 ID。
+- WHEN 服務採用必要派送，THEN 參考副本含可隔離重跑的驗收，說明去重期限、混合部署與回退責任。
 
 ---
 
@@ -522,6 +529,8 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
 | 2026-12-12 | extend-shared-schema-takeover | MODIFIED REQ-TEMPLATE-015 | REQ-TEMPLATE-015 |
+| 2026-12-12 | guard-legacy-socketio | MODIFIED REQ-TEMPLATE-031 | REQ-TEMPLATE-031 |
+| 2026-12-12 | verify-stream-recovery | MODIFIED REQ-TEMPLATE-032 | REQ-TEMPLATE-032 |
 | 2026-12-12 | brownfield-sqs-worker | ADDED REQ-TEMPLATE-034; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-034, REQ-TEMPLATE-013 |
 | 2026-12-12 | preserve-prometheus-scrape | ADDED REQ-TEMPLATE-033; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-033, REQ-TEMPLATE-013 |
 | 2026-12-12 | add-redis-stream-consumer | ADDED REQ-TEMPLATE-032; MODIFIED REQ-TEMPLATE-013 | REQ-TEMPLATE-032, REQ-TEMPLATE-013 |

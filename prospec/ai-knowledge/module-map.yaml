@@ -22,8 +22,8 @@ modules:
         - template
         - plugin
       used_by: []
-    last_verified: 2026-12-12T14:12:19.577Z
-    source_digest: source-v1:7771b05e50ea44bdd03939a0aed0db8cc3c34acd0644046a338d1ae30ca3190d
+    last_verified: 2026-12-12T15:43:41.891Z
+    source_digest: source-v1:3626c111846d2bbb7b6bfd737d4636a524bdb5f2cff75d3bded4e61a504fd1ab
   - name: kernel
     description: 可安裝的 DDD 共用套件，提供 core、adapter、port 與 devtools
     paths:
@@ -53,8 +53,8 @@ modules:
       used_by:
         - example
         - template
-    last_verified: 2026-12-12T04:54:40.171Z
-    source_digest: source-v1:ff2404d6dcdb2cb9a29f52bed06a7c66e1712574c903b04af719ec8201dbd6f1
+    last_verified: 2026-12-12T11:59:19.654Z
+    source_digest: source-v1:677eef93c5112718ee3fa237b26f4553bc398ab7a6722b2e66e811371301f463
   - name: template
     description: 產生可直接客製化的單服務骨架，驗證更新合併與框架 example 漂移
     paths:
@@ -89,8 +89,8 @@ modules:
       used_by:
         - example
         - plugin
-    last_verified: 2026-12-12T14:12:19.577Z
-    source_digest: source-v1:572dee615ef49ffc850cdde73852898e100f58850783b36c03080131032f189a
+    last_verified: 2026-12-12T15:43:41.891Z
+    source_digest: source-v1:9a207bf765073e027b86f829a45906472324261137ac4b420f5dd423da77b147
   - name: plugin
     description: 以 Claude Code、Codex 與 agy 共用的 plugin 交付只能手動呼叫的 fast-ddd-init
     paths:

@@ -24,7 +24,7 @@ When triggered, briefly describe:
    executable — the one-click installer script from the project README (macOS/Linux `install.sh`,
    Windows `install.ps1`) or a release binary from GitHub Releases; prospec is NOT published to
    npm. Then re-run this skill.
-3. **Version older than 2.11.0** → STOP. Report the installed vs required version
+3. **Version older than 2.13.0** → STOP. Report the installed vs required version
    and ask the user to upgrade, then re-run this skill.
 
 Hand-executing a CLI-owned mutation is NEVER the fallback — that re-introduces the
@@ -118,7 +118,7 @@ Choose exactly one path **after the Entry Gate** and final Knowledge/count/gener
 1. **Default** — Unless `test_evidence.exclude_knowledge: true`, execute below.
 2. **Opt-in assessment** — Run `prospec check --json`; read fresh `prospec-report.json`, not stdout. Find `test-provenance` in `structural.checks[]`: omit execution only when the target is enumerated in `subjects` and has certified `test_evidence[<name>]`. Otherwise execute below; skipped or exempt evidence never qualifies. Cite its original ID/date/command/exit code/policy/reason in 5/5 without rewriting records.
 
-**Execution and refresh** — For default or uncertified opt-in, run `prospec check --record-tests --change <name>` once, then **re-run `prospec check --json` and re-read the report**. Certified reuse keeps the fresh assessment report. Explicit `--record-tests` always executes.
+**Execution and refresh** — For default or uncertified opt-in, run `prospec check --record-tests --change <name>` once, then **re-run `prospec check --json` and re-read the report**. Certified reuse keeps the fresh assessment report. Explicit `--record-tests` never reuses certified evidence; on busy nothing ran — re-run it before reading the report.
 
 Reuse preserves full Knowledge-inclusive review/context freshness, Knowledge checks, document review and pre-merge CI.
 
@@ -286,11 +286,11 @@ Judgment ledger:                 2/5 PASS (fresh context) · 3/5 PASS (12/12 rul
 
 Quality Grade: [S / A / B / C / D]  ← computed by `prospec verify record`, never by hand
 
-S (Excellent): All PASS, every machine dimension actually adjudicated, and no judgment dimension self-verified in-session
-A (Good): Mostly PASS, <= 2 WARN, no FAIL
-B (Fair): WARNs over the budget, no FAIL
+S (Excellent): All applicable dimensions PASS, no WARNs, no in-session judgment
+A (Good): <= 2 WARN, no FAIL, S unavailable
+B (Fair): > 2 WARN, no FAIL
 C (Needs Improvement): Has FAIL (<= 2)
-D (Poor): Multiple FAIL (> 2)
+D (Poor): FAIL count (> 2)
 
 Deployment Recommendation:
 - S, A: Ready to deploy
@@ -298,7 +298,8 @@ Deployment Recommendation:
 - C, D: Not recommended for deployment
 ```
 
-Merge rules (both directions matter; all executed by `prospec verify record`):
+Merge rules executed by `prospec verify record`:
+- Use the greater of two counts — warning strings and dimensions marked WARN or not-adjudicated. FAIL takes precedence.
 - **A machine FAIL caps the grade at C or below** — it cannot be narrated away, and no number of
   judgment PASSes offsets it.
 - **A `not-adjudicated` machine dimension makes S unreachable AND consumes A's ≤ 2 WARN budget**
@@ -326,30 +327,29 @@ one `--dimension <name>=<result>` each with a run-level `--graded-by <fresh-suba
 supplying both is refused. Either way cover exactly `delta-spec-compliance`, `constitution`, `design`
 (one that does not apply is reported `not-applicable` — `=not-applicable`, never omitted), and declare
 each judgment verdict's `graded_by` (refused when absent), plus one `--warning "<detail, in the artifact language>"` per
-budget-counted WARN. The CLI:
+budget-counted WARN.
+
+Recording requires `implemented` or `verified`. S/A alone cannot skip implementation.
+For each new verdict the CLI accepts, it performs these steps.
 
 - **self-sources the machine dimensions** (1/5 `task-completion`, 4/5 `knowledge`, 5/5 `tests`) from
   a live assessment of current content and workflow facts. `prospec-report.json` is a display artifact, not gate authority; it may be absent or stale. The CLI refuses an LLM relay of an engine verdict and rechecks observed inputs before its first write;
 - computes the S/A/B/C/D grade per the decision table above (bit-identical on rerun);
 - appends the structured `skill: prospec-verify` `quality_log` entry (`grade`, `dimensions` with
   adjudicators, gate three-state `result`, `warnings`) — never hand-write this entry;
-- on **S/A** atomically advances `status: verified` (the gate `prospec-archive` looks for); on
-  **B/C/D** leaves `status` unchanged — state in the report that the change is NOT verified, list
-  the WARN/FAIL items to resolve, then re-run `prospec-verify` after fixing. **On a re-entering
-  already-`verified` change, "unchanged" means it stays `verified`** — status never regresses, and
-  `quality_log` keeps the earlier S/A entry, so `status` does not record this grade — but
-  `metadata-completeness` does: for a `verified` change it reads only the LATEST `prospec-verify`
-  entry, so it stays red until a fresh S/A is earned. That combination is NOT archivable: say so in the report and resolve the WARN/FAIL
-  items until a re-run reaches S/A. Reading `status: verified` as a pass here archives a change
-  whose latest verify graded B/C/D;
+- on **S/A** atomically advances an implemented change to `status: verified`. On re-entry it remains verified.
+- on **B/C/D** leaves `status` unchanged. For an
+  already-`verified` change, "unchanged" means it stays `verified` — status never regresses.
+  A change whose latest grade is B/C/D is NOT archivable. Report this and the WARN/FAIL items, then
+  re-run `prospec-verify` after fixing them until the grade reaches S/A.
 - applies the proven-backfill policy (backfill reference) from `metadata.scale` + the
   `backfill-draft.md` provenance check;
 - with `--dimensions`, appends the judgment evidence to `verify.md` under a dated, graded heading and
   names that path. Evidence never enters `metadata.yaml`, so cite `verify.md` rather than inline prose.
 
-`verified` means S/A only — WARN-heavy (B) or FAIL (C/D) changes do not graduate. Full lifecycle (`implemented → verified`): `prospec/ai-knowledge/_status-lifecycle.md`.
-
-The `metadata-completeness` drift check reads `grade` (`hasVerifyGrade` accepts `grade` ∈ {S,A}); `dimensions` and the review counts are not read by any check — together with `grade` they make quality trends aggregatable across archives.
+For a `verified` change, `metadata-completeness` checks the latest `prospec-verify` entry
+(`hasVerifyGrade`). Read the latest grade even when an earlier S/A remains in `quality_log`.
+Full lifecycle (`implemented → verified`) in `prospec/ai-knowledge/_status-lifecycle.md`.
 
 **Commit prompt (S/A only)**: reaching S/A is the single commit point — the last gate that can require code changes. Follow the canonical **Tastemaker Presentation & Human Gate** protocol defined in [`references/cascade-protocol.md §Tastemaker Presentation & Human Gate`](references/cascade-protocol.md) (confirm the implement exit synchronized affected-module Knowledge and counts, with descriptions citing no not-yet-graduated REQ ids). Prompt the user to commit the change as a single atomic-by-feature commit that folds the implement, review, and verify fixes plus Knowledge sync together. Do not commit automatically.
 
@@ -439,12 +439,12 @@ Verify the output against the Constitution. When rules carry RFC-2119 severity, 
 
 ## Next-Step Handoff
 
-After the Output Summary, recommend the next step in the SDD workflow order
-(`story → plan → tasks → implement → knowledge-update → review → verify → archive`, then periodic `learn`) — read
-`metadata.yaml` status and `prospec/ai-knowledge/_status-lifecycle.md` (review and learn own no
-status transition, so follow this order, not status alone). Provide the direct, actionable Skill
-identity or CLI command for the next step (e.g. `prospec-plan`), allowing smooth continuation
-without blocking on a separate confirmation turn. If the stage is terminal (`archived`), the linear
-flow is complete — point to periodic `prospec-learn` rather than a workflow successor. If the result
-does not advance (e.g. verify grade B/C/D), say so and point to the corrective step instead of
-offering the next skill.
+A decision that exists only in this conversation — a clarification, a rejected option, a deferred
+item — goes into a change artifact the next station loads, keeping recorded evidence valid where
+that is possible; frozen acceptance scenarios change only through `--amend-scenarios`; with none,
+write nothing. After the Output Summary, run `prospec status` and recommend the step it names,
+directly, not as a blocking question. When it names another station, that is a context boundary:
+the station starts from `prospec status` and the change's artifacts; continue here if the request
+runs past this station, else recommend a new context. At a terminal stage (`archived`) point to
+periodic `prospec-learn`; when the result does not advance (e.g. verify grade B/C/D), say so and
+point to the corrective step.

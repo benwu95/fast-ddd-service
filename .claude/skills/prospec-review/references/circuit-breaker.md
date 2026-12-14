@@ -7,24 +7,25 @@ Breakers for every `prospec review merge` and autonomous `prospec-ff`.
 ## Circuit Breaker Dimensions
 
 ### 1. Maximum Iteration Ceiling (Round Limit)
-- **Review / Fix Loop Limit**: Default **3 rounds** (maximum **5 rounds**).
-- **Rule**: If unresolved `CRITICAL` findings remain after reaching the iteration cap, the loop MUST NOT continue.
-- **Action**: Trip the breaker, halt automated execution, and emit an `EscalationReport`.
+- **Review / Fix Loop Limit**: `--max-rounds` (default 3) applies to this merge. A grant covers one accepted attempt within the loop limit. At in-loop round 5, use only same-round corrections under normal gates, even with a grant. If another round is needed there, re-scope or abandon.
+- **Rule**: At or above the effective threshold, unresolved `CRITICAL` findings stop automation.
+- **Action**: Stop for the CLI decision. From the second lifetime escalation, a new attempt requires an unused grant for the pending event and station.
+- **Skill limit**: If an unresolved major alone blocks review at the cap, the skill stops for human action without inventing a CLI trip.
 
 ### 2. Oscillation Breaker (Flip-Flop Defect Detection)
 - **Mechanism**: `prospec review merge` stores each finding `id`'s per-round resolved/unresolved history in `review.md` metrics. Report test-identifier oscillation (`test_file:test_name`) from suite output as a finding; it is not independently machine-tracked.
-- **Oscillation Pattern**: `FAIL → PASS → FAIL` or `PASS → FAIL → PASS` (`>= 2` flips).
-- **Rule**: Trip on a signature reaching the flip threshold unless Findings-Based Recovery applies.
+- **Oscillation Pattern**: `FAIL → PASS → FAIL` or `PASS → FAIL → PASS` (default examples).
+- **Rule**: Trip on signature flips ≥ `--max-flips` (default 2) unless Findings-Based Recovery applies.
 - **Action**: Stop automated retry and present the CLI decision with the oscillating signatures; any rollback requires a separate developer decision.
 
 ### 3. Fix-Induced Defect Ratio
 - **Mechanism**: In loop round `R > 1`, `fix_induced_ratio` divides newly surfaced findings (non-dismissed, `origin_round` after the loop's first round) by all non-dismissed findings, resolved ones included.
-- **Rule**: Trip when `fix_induced_ratio` exceeds the threshold (default **0.5** / 50%) unless Findings-Based Recovery applies; the ratio does not establish causation.
+- **Rule**: Trip when `fix_induced_ratio` > `--max-fix-induced-ratio` (default 0.5) unless Findings-Based Recovery applies; the ratio does not establish causation.
 - **Action**: Trip immediately; present the CLI `EscalationReport`. Its lifetime ordinal takes priority over trigger for exits.
 
 ### 4. Early-Stop Conditions & Regression Pin Gate
-- **Zero Delta**: A fix round resolves 0 new criticals compared to the prior round.
-- **Suite Regression**: A fix for a critical defect turns previously passing unrelated tests red (immediately reverted).
+- **Zero Delta**: Stop when the prior round required critical fixes and the fix round leaves none resolved, never a major-only batch.
+- **Suite Regression**: Any fix turns previously passing unrelated tests red (immediately reverted).
 - **Per-Critical Regression Pin Gate**: Confirmed criticals require a fail-then-pass mutation-verified test pin before fix application to guard against subsequent regressions.
 
 ### 5. Persistent Test Failure (`persistent_test_failure`)
@@ -39,8 +40,8 @@ Breakers for every `prospec review merge` and autonomous `prospec-ff`.
 Preserve ratio and trial history; suppress only ratio/oscillation triggers through either path:
 
 - **All resolved**: the complete snapshot is all resolved, including an explicit empty snapshot; no activity evidence needed.
-- **Carried advisory**: unresolved rows have known severity of only `minor` or `major` with `round_activity=false`; majors stay advisory WARN. New, reopened or severity-increased findings make the whole round active; later updates cannot erase activity.
-- **Boundaries**: a missing snapshot, unknown unresolved severity or missing/unknown activity never establishes advisory recovery; missing/unknown status remains unresolved. Recovery never suppresses `persistent_test_failure` or bypasses the fresh-test gate. An empty payload alone proves no convergence.
+- **Inactive carry**: unresolved rows have known severity of only `minor` or `major` with `round_activity=false`. A major still blocks review. New, reopened or severity-increased findings make the whole round active; later updates cannot erase activity.
+- **Boundaries**: a missing snapshot, unknown unresolved severity or missing/unknown activity never establishes inactive recovery; missing/unknown status remains unresolved. Recovery never suppresses `persistent_test_failure` or bypasses the fresh-test gate. An empty payload alone proves no convergence.
 - **Authorization**: admission still requires any current-event review grant before the attempt. An accepted non-tripping review resolves its pending event; a review grant never authorizes verify, which retains its own gates.
 
 ---

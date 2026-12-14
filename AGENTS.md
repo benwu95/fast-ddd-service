@@ -87,7 +87,7 @@ Implementation - Execute tasks from the task list, implementing features one by 
 
 ### prospec-review
 
-Adversarial Code Review → Fix Loop - Between implement and verify, an independent fresh-context reviewer audits the whole change diff; verifier-confirmed criticals are auto-fixed, majors are proposed, and a spec-aware lens checks delta-spec/dependency-direction — the SDD station between implement and verify, not ad-hoc PR review. Not for: 臨時 PR 審查; 一般程式碼評論.
+Adversarial Code Review → Fix Loop - Audit the cumulative diff against the spec, resolve criticals and majors, and stop at the first clean full-lens round — between implement and verify, not ad-hoc PR review. Not for: 臨時 PR 審查; 一般程式碼評論.
 
 **Type**: Execution
 **Triggers**: code review, adversarial review, find bugs, 程式碼審查, 對抗式審查, 找 bug
@@ -152,7 +152,7 @@ Feedback Promotion Pipeline - Collect session corrections, repeated verify FAILs
 
 At the start of a session, run `prospec status` — it deterministically reports each in-progress
 change's name, current node, suggested next step, and blocking gates (the executable copy of
-`prospec/ai-knowledge/_status-lifecycle.md`). The prospec CLI (version ≥ 2.11.0)
+`prospec/ai-knowledge/_status-lifecycle.md`). The prospec CLI (version ≥ 2.13.0)
 is a required file for the prospec skills: when it is missing or too old, STOP and install/upgrade
 the standalone executable before running any skill — never substitute manual steps.
 
@@ -164,7 +164,7 @@ the standalone executable before running any skill — never substitute manual s
 
 - Read the named station's `SKILL.md` — the fallback path under `.agents/skills/` — on every transition and re-entry.
 
-Then read that station's references at the phases it names; loading a station never means its references arrived. If that read does not yield the station's instructions, STOP and name what is missing — never act on remembered rules, and never skip an entry gate or a receipt. Accumulated context is no substitute: a long session's diffs and logs dilute the initial instructions.
+Then read that station's references at the phases it names; loading a station never means its references arrived. If that read does not yield the station's instructions, STOP and name what is missing — never act on remembered rules, and never skip an entry gate or a receipt. Accumulated context is no substitute: a long session's diffs and logs dilute the initial instructions. A station boundary is a context boundary: the station starts from `prospec status` and the change's artifacts, and unless a cascade or the developer's request runs past the boundary, entering it in a new context is preferred — the `prospec status` `context:` line included; such a request decides only the context and never passes a station's human gate; after exploration, the next step stays in the same context, because exploration writes no artifact.
 
 **Evidence Recording Order**: Recording evidence is the last mutation: every planned edit to the evidence snapshot's inputs lands before the final test record and review baseline; an edit afterward reopens them.
 

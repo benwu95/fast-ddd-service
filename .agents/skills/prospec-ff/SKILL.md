@@ -23,7 +23,7 @@ Write each generated document in the language the Constitution's Language Policy
    executable — the one-click installer script from the project README (macOS/Linux `install.sh`,
    Windows `install.ps1`) or a release binary from GitHub Releases; prospec is NOT published to
    npm. Then re-run this skill.
-3. **Version older than 2.11.0** → STOP. Report the installed vs required version
+3. **Version older than 2.13.0** → STOP. Report the installed vs required version
    and ask the user to upgrade, then re-run this skill.
 
 Hand-executing a CLI-owned mutation is NEVER the fallback — that re-introduces the
@@ -95,14 +95,14 @@ Before scaffolding, the Agent judges scope (keywords are hints): pass the comple
 | Step | Action |
 |------|--------|
 | Knowledge | Layer 1 (prospec/index.md) → Layer 2 (related module READMEs + any `{sub-module}.md` they link) |
-| Station | Enter the `prospec-plan` station per the Station Transition Protocol and run its phases there: `prospec change plan` scaffold, plan/delta-spec authoring per [`references/plan-format.md`](references/plan-format.md) + [`references/delta-spec-format.md`](references/delta-spec-format.md) (full: the candidate selection with mechanical metrics), and the Architecture Verification ([`references/plan-verifier-rubric.md`](references/plan-verifier-rubric.md) for its dimensions and report schema). This table is the entry checklist, not a second copy of that flow |
-| Receipt | Apply the **Physical Receipt Verification Protocol** in [`references/delegation-protocol.md`](references/delegation-protocol.md) to the verifier report; never fabricate a mock report or a synthetic PASS (zero-mock) |
-| Verdict | Record the report via `prospec change log --skill prospec-plan --verifier-report <file>` — the CLI validates it against the rubric-owned schema (verdict "PASS" | "WARN" | "FLAWS") and records `FLAWS` as `result: FAIL`; an invalid or missing report is refused, never worked around. Then run `prospec status`: a recorded FAIL routes back to plan until a later verifier PASS/WARN; Break-Glass grants permit a bounded retry, never supersede the verifier verdict |
+| Station | Enter the `prospec-plan` station per the Station Transition Protocol and run its phases there: `prospec change plan` scaffold, plan/delta-spec authoring per [`references/plan-format.md`](references/plan-format.md) + [`references/delta-spec-format.md`](references/delta-spec-format.md) (full: candidate selection with mechanical metrics), and Architecture Verification ([`references/plan-verifier-rubric.md`](references/plan-verifier-rubric.md) for dimensions and report schemas). |
+| Receipt | Apply the **Physical Receipt Verification Protocol** in [`references/delegation-protocol.md`](references/delegation-protocol.md) to each audit and confirmation. Discard stale reports and never fabricate a mock report or a synthetic PASS (zero-mock) |
+| Verdict | Record each report via `prospec change log --skill prospec-plan --verifier-report <file>` (verdict "PASS" | "WARN" | "FLAWS"). The CLI refuses invalid or missing reports and records `FLAWS` as `result: FAIL`. Follow plan's triage and escalation rules. Complete Phase 6 before handoff. Advice alone needs no further check. A PASS or WARN with mandatory corrections requires a recorded successful confirmation. Then run `prospec status` |
 | Selection | On `AWAITING_HUMAN_PLAN_SIGNOFF`, STOP after plan — present the sign-off material for the change's scale per [`references/human-decision.md`](references/human-decision.md), and do not generate tasks until the human signs off (`--signoff`, never run without an explicit human instruction). Without the pause, (full) keep the in-session selection (`graded_by: in-session`) and continue to Phase 4 — NEVER ask the human to choose |
 
 > **Phase 3 Gate** — proceed when:
 > - [ ] (standard/full) `plan.md` + `delta-spec.md` created, status → `plan`
-> - [ ] (standard/full) Architecture Verifier report recorded via `prospec change log --verifier-report` with result PASS/WARN (a Break-Glass grant alone does not satisfy this gate)
+> - [ ] (standard/full) Architecture Verifier report recorded via `prospec change log --verifier-report` with result PASS/WARN (a Break-Glass grant alone does not satisfy this gate). Plan Phase 6 complete with no outstanding mandatory corrections
 > - [ ] (quick) phase marked skipped per `scale: quick` — no plan artifacts produced
 > - [ ] (standard/full) `prospec status` does not report `AWAITING_HUMAN_PLAN_SIGNOFF` — otherwise ff halts here
 
@@ -120,19 +120,19 @@ Before scaffolding, the Agent judges scope (keywords are hints): pass the comple
 
 ### Phase 5: Autonomous Execution & Cascading (when cascading active)
 
-**Autonomous Pipeline Cascading**: Advance through stations as machine verifiers PASS, honoring Circuit Breakers and plan sign-off pauses. HALT at Tastemaker presentation.
+**Autonomous Pipeline Cascading**: Advance on PASS. Honor Circuit Breakers and plan sign-off pauses. HALT at Tastemaker presentation.
 
 **Station Transition & Receipt Protocol**: Re-read each downstream skill before entry and follow its gates and receipt contracts.
 
 Read [`references/cascade-protocol.md`](references/cascade-protocol.md), [`references/circuit-breaker.md`](references/circuit-breaker.md), and [`references/project-test-runner.md`](references/project-test-runner.md) on demand:
 1. **Implementation**: Follow `tasks.md` dependency order and [`references/tasks-format.md`](references/tasks-format.md) / `_conventions.md`. Close in the implement skill's order: Knowledge sync → `check --record-tests` → `status: implemented`.
-2. **Adversarial Review Loop**: Ticket and receive delegates via [`references/delegation-protocol.md`](references/delegation-protocol.md); `prospec review merge` receives `ReviewFindingsInputSchema`. Auto-fix verifier-confirmed criticals; follow [`references/circuit-breaker.md`](references/circuit-breaker.md).
+2. **Adversarial Review Loop**: Ticket and receive delegates via [`references/delegation-protocol.md`](references/delegation-protocol.md); `prospec review merge` receives `ReviewFindingsInputSchema`. Follow `prospec-review` for criticals and majors, full-lens re-review and [`references/circuit-breaker.md`](references/circuit-breaker.md).
 3. **Verify Audit**: Apply the **Physical Receipt Verification Protocol** in [`references/delegation-protocol.md`](references/delegation-protocol.md) to graders; `prospec verify record` receives `JudgmentDimensionsInputSchema`. Complete the 5+1 audit to Grade S/A (`status: verified`).
-4. **Tastemaker Presentation**: Present Git Diff, Verify report, and Delta-Spec summary. **HALT** for human sign-off; do not commit or archive automatically.
+4. **Tastemaker Presentation**: Show Git Diff, Verify report and Delta-Spec summary. **HALT** for human sign-off; do not commit or archive automatically.
 
 > **Phase 5 Gate** — proceed when:
 > - [ ] all code tasks implemented and test suite green (status: implemented)
-> - [ ] review loop clean (0 unresolved criticals) and verify 5+1 audit achieves Grade S/A
+> - [ ] review loop clean (0 unresolved criticals and 0 unresolved majors) and verify 5+1 audit achieves Grade S/A
 > - [ ] Tastemaker summary presented for human review without automated commit or archive
 
 ### Completion: Summary Report
@@ -141,15 +141,15 @@ List files and task statistics; planning hands off to `prospec-implement`, casca
 
 ## Next-Step Handoff
 
-After the Output Summary, recommend the next step in the SDD workflow order
-(`story → plan → tasks → implement → knowledge-update → review → verify → archive`, then periodic `learn`) — read
-`metadata.yaml` status and `prospec/ai-knowledge/_status-lifecycle.md` (review and learn own no
-status transition, so follow this order, not status alone). Provide the direct, actionable Skill
-identity or CLI command for the next step (e.g. `prospec-plan`), allowing smooth continuation
-without blocking on a separate confirmation turn. If the stage is terminal (`archived`), the linear
-flow is complete — point to periodic `prospec-learn` rather than a workflow successor. If the result
-does not advance (e.g. verify grade B/C/D), say so and point to the corrective step instead of
-offering the next skill.
+A decision that exists only in this conversation — a clarification, a rejected option, a deferred
+item — goes into a change artifact the next station loads, keeping recorded evidence valid where
+that is possible; frozen acceptance scenarios change only through `--amend-scenarios`; with none,
+write nothing. After the Output Summary, run `prospec status` and recommend the step it names,
+directly, not as a blocking question. When it names another station, that is a context boundary:
+the station starts from `prospec status` and the change's artifacts; continue here if the request
+runs past this station, else recommend a new context. At a terminal stage (`archived`) point to
+periodic `prospec-learn`; when the result does not advance (e.g. verify grade B/C/D), say so and
+point to the corrective step.
 
 ## Error Recovery
 
@@ -209,6 +209,6 @@ Verify the output against each phase's **site-specific** Constitution rule (INVE
 - **NEVER** run `prospec change log --signoff`, or set `PROSPEC_PAUSE_AT` to skip a pause, without an explicit human instruction — both are the human's decision, not the agent's
 - **NEVER** relay a plan/tasks verifier verdict by hand — `prospec change log --skill <station> --verifier-report <file>` is the only sink; `prospec status` is the only transition authority the cascade consults
 - **NEVER** automatically commit, push, or archive during autonomous cascading without explicit human Tastemaker approval
-- **NEVER** continue cascading past a tripped circuit breaker or unresolved critical findings
+- **NEVER** continue cascading past a tripped circuit breaker or unresolved criticals or majors
 - **NEVER** use passive voice for confirmation wait points (e.g., "confirm before proceeding") — always use an active imperative ("STOP. Ask the user...").
 - **NEVER** treat clear intent as verified evidence; route a blocked premise to explore before advancing.

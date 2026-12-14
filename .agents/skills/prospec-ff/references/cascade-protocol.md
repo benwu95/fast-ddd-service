@@ -1,12 +1,8 @@
 # Autonomous Pipeline Cascading Protocol Reference
 
-This document defines the **Autonomous Pipeline Cascading Protocol** used by `prospec-ff` and cascading execution workflows.
-
----
-
 ## Scale-Driven Cascading Paths
 
-The cascading workflow dynamically adapts its trajectory based on `metadata.scale`:
+Follow `metadata.scale`.
 
 ### 1. Scale: Quick (`scale: quick`)
 - **Trajectory**: `story → tasks → implement → knowledge-update → review → verify → Tastemaker Sign-off`
@@ -15,11 +11,10 @@ The cascading workflow dynamically adapts its trajectory based on `metadata.scal
 
 ### 2. Scale: Standard (`scale: standard` or unset)
 - **Trajectory**: `story → plan → [plan sign-off, when paused] → tasks → implement → knowledge-update → review → verify → Tastemaker Sign-off`
-- **Linear Progression**: Each station advances immediately upon meeting its entry and exit gates.
 
 ### 3. Scale: Full (`scale: full`)
 - **Trajectory**: `story → plan (candidates + metrics) → [plan sign-off, when paused] → tasks → implement → knowledge-update → review → verify → Tastemaker Sign-off`
-- **Candidate Selection**: In Phase 4 of Plan, generates orthogonal candidate architectures, measures them with `prospec validate candidates`, and selects in-session. Without the pause the cascade continues into tasks and NEVER asks the human to choose.
+- **Candidate Selection**: In Phase 4 of Plan, generate orthogonal candidates, measure them with `prospec validate candidates`, and select in-session (`graded_by: in-session`). Without the pause the cascade continues into tasks after the plan gate and NEVER asks the human to choose.
 
 ### 4. Scale: Backfill (`scale: backfill`)
 - **Trajectory**: `promote → knowledge-update → review → verify → Tastemaker Sign-off`
@@ -27,34 +22,34 @@ The cascading workflow dynamically adapts its trajectory based on `metadata.scal
 
 On standard and full, the plan sign-off pause (by default for a verified `ai-proposed` Premise, or via `workflow.pause_at: [plan]`; `PROSPEC_PAUSE_AT` decides alone per run, empty or `none` = no pause) has `prospec status` hold the change for a human plan sign-off — NEVER set `PROSPEC_PAUSE_AT` to skip it without an explicit human instruction.
 
-Every next station above is what `prospec status` computes — the cascade consults it at each Step 5 [NEXT] and never keeps a route table of its own.
+At Step 5 [NEXT], always follow `prospec status`.
 
 ---
 
 ## Per-Station Execution Loop
 
-Every station — whether reached via `prospec status` or by autonomous cascading — runs the SAME loop:
+At every station:
 
 1. **Step 1 [LOAD]** — Run `prospec status`, then load the station it names: read the `SKILL.md` at the fallback path it prints — on every transition and re-entry, never from memory. If that read does not yield the instructions, stop and name what is missing.
 2. **Step 2 [ENTRY]** — Check the station's Entry Gates; if any FAILs, stop and resolve it before acting.
 3. **Step 3 [EXEC]** — Execute the station per its `SKILL.md` and the references it loads on demand; loading a station never means its references arrived.
-4. **Step 4 [GATE]** — Run the station's machine verifiers. On FAIL, apply the Oscillation Breaker (stop if state flips FAIL → PASS → FAIL ≥ 2) — never loop unbounded.
+4. **Step 4 [GATE]** — Run the station's machine verifiers. For plan, complete Phase 6 before Step 5, even without a pause. On FAIL, apply the Oscillation Breaker (stop if state flips FAIL → PASS → FAIL ≥ 2) — never loop unbounded.
 5. **Step 5 [NEXT]** — Run `prospec status` for the next station. `code: ESCALATE_TO_HUMAN`, HALT immediately and emit the CLI-produced `EscalationReport` with persisted lifetime ordinal, trigger and reasons; do NOT return to Step 1. `code: AWAITING_HUMAN_PLAN_SIGNOFF`: HALT; present scale-specific plan sign-off material, no `EscalationReport` (not a failure); resume Step 1 after human sign-off. `code: KNOWLEDGE_INPUT_INVALID`: HALT; present the named invalid knowledge-sync input, no `EscalationReport`; resume Step 1 after repair. Otherwise, return to Step 1.
 
 ---
 
 ## Station Transition Gates
 
-An autonomous transition to the next station occurs **only** when all preconditions for the current station are satisfied:
+Advance only after passing every applicable gate.
 
 | Current Station | Next Station | Transition Gate |
 |-----------------|--------------|-----------------|
 | **story** | `plan` — or `tasks` (`scale: quick`), or `promote` (`scale: backfill`) | `proposal.md` written with `## Stated Assumptions`; INVEST advisory check completed (recorded, never blocking). |
-| **plan** | `tasks` | Architecture Verifier PASS (or advisory WARN) on five orthogonal dimensions, recorded via `prospec change log --skill prospec-plan --verifier-report <file>` (a Break-Glass grant alone never satisfies the verifier gate); a recorded FLAWS keeps `prospec status` on plan until a later PASS/WARN; under the plan sign-off pause the change also needs a human sign-off that counts for its current plan. |
-| **tasks** | `implement` | Task Contract Verifier PASS (or advisory WARN) on bidirectional coverage, DAG layering and TDD closure, recorded via `prospec change log --skill prospec-tasks --verifier-report <file>`; a recorded FLAWS keeps `prospec status` on tasks until a later PASS/WARN. |
+| **plan** | `tasks` | Architecture Verifier PASS or WARN on five orthogonal dimensions, recorded via `prospec change log --skill prospec-plan --verifier-report <file>`. Complete Phase 6 of `prospec-plan`. Advice alone needs no further check. A PASS or WARN with mandatory corrections requires a recorded successful confirmation. A Break-Glass grant alone never satisfies the verifier gate. It permits one retry. A pause also requires human sign-off on the current plan. Missing result → `PLAN_VERIFIER_PENDING` even without a pause. Direct entry requires the verdict. Sign-off affects routing only. |
+| **tasks** | `implement` | Task Contract Verifier PASS (or advisory WARN) on bidirectional coverage, DAG layering and TDD closure, recorded via `prospec change log --skill prospec-tasks --verifier-report <file>`; a recorded FLAWS keeps `prospec status` on tasks until a later PASS/WARN. Missing result → `TASKS_VERIFIER_PENDING`. Direct entry requires the verdict and tasks.md. |
 | **promote** | `knowledge-update` (affected-module Knowledge unsynced) — otherwise `review` | Promotion scaffold complete (`prospec validate promote-scaffold`), Knowledge synced at its exit, and `status: implemented` set — the backfill entry. |
 | **implement** | `knowledge-update` (affected-module Knowledge unsynced) — otherwise `review` | 100% of code tasks checked off; Knowledge synced and stamped, then tests recorded and `prospec change status implemented` executed. |
-| **review** | `verify` | 0 unresolved critical findings; tests pass; review baseline stamped via `prospec check --record-review`. |
+| **review** | `verify` | `prospec-review` completes at the first full-lens round with zero unresolved criticals and zero unresolved majors. No trips, tests pass and review baseline stamped via `prospec check --record-review` against the latest accepted PASS merge for the same code, delta and review.md. |
 | **verify** | `knowledge-update` — or `archive` when affected-module Knowledge is already synced — or back to `verify` | Quality Grade **S** or **A** achieved (`status: verified`); a B/C/D grade — even after an earlier S/A — is routed back to verify by `prospec status`, never to archive. |
 | **knowledge-update** | `review` — or `archive` when reached after verify (after Tastemaker sign-off and the human commit) | Affected-module Knowledge/count/generated assets synced and stamped. |
 
@@ -92,6 +87,8 @@ With Knowledge exclusion enabled, the shared test gate may reuse compatible evid
 
 - Developers may pass `--no-cascade` or invoke individual station skills (e.g. `prospec-plan`, `prospec-review`) at any point to step manually.
 - If execution is interrupted, running `prospec status` indicates the current node and suggested next step for seamless resumption.
+- A cascade runs its stations in the orchestrating context; ending it at a station boundary lets each later station start in its own context. When the developer ends it there, that station closes with its own Next-Step Handoff, and `prospec status` in a new context continues the change. Exploration is the exception: it writes no artifact, so its findings reach `prospec-new-story` in the same context.
+- While a cascade runs, the new-context recommendation of a station's Next-Step Handoff and of the `prospec status` `context:` line applies only after the cascade has ended; a halt the loop resumes from does not end it.
 
 ## Escalation Decision (CLI-Owned)
 

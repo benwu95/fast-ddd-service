@@ -23,7 +23,7 @@ When triggered, briefly describe:
    executable — the one-click installer script from the project README (macOS/Linux `install.sh`,
    Windows `install.ps1`) or a release binary from GitHub Releases; prospec is NOT published to
    npm. Then re-run this skill.
-3. **Version older than 2.11.0** → STOP. Report the installed vs required version
+3. **Version older than 2.13.0** → STOP. Report the installed vs required version
    and ask the user to upgrade, then re-run this skill.
 
 Hand-executing a CLI-owned mutation is NEVER the fallback — that re-introduces the
@@ -141,10 +141,11 @@ Emit one line: `Met N/M | Unmet: <items> | Overall: PASS|WARN|FAIL | Next: <one-
 
 ## NEVER
 
-- **NEVER** skip tasks to work on later ones — architecture layers have dependency direction; skipping causes missing imports, undefined types, or broken contracts
+- **NEVER** skip tasks to work on later ones — lower layers come first; skipping breaks imports, types and contracts
 - **NEVER** start implementation without tasks.md — coding without task structure produces scattered changes that fail Verify's spec compliance check
-- **NEVER** load all module AI Knowledge at once — wastes context window tokens; a 6-module project loads ~3000 tokens unnecessarily when only 1 module is relevant
-- **NEVER** forget to mark task completion — unchecked tasks cause Verify to report false incomplete status; also breaks progress tracking for user
+- **NEVER** load all module AI Knowledge at once — it spends context on modules the task does not touch
+- **NEVER** forget to mark task completion — Verify then reports false incomplete status
+- **NEVER** check off a task that was not implemented — a blocked one stays unchecked, its blocker recorded
 - **NEVER** deviate from delta-spec.md specifications without documenting — undocumented deviations cause Verify FAIL and Feature Spec inconsistency (quick: proposal.md acceptance scenarios are the spec)
 - **NEVER** skip quality check before marking complete — unmarked type errors and spec mismatches compound across tasks, making late fixes exponentially harder
 - **NEVER** forget to suggest `prospec-review` when all code tasks are complete — review catches criticals that the implementer's self-check and verify's contract grading both miss; skipping it lets critical defects reach verify's S/A
@@ -161,17 +162,17 @@ Emit one line: `Met N/M | Unmet: <items> | Overall: PASS|WARN|FAIL | Next: <one-
 |----------|--------|
 | tasks.md not found | Guide user to run `prospec-tasks` first |
 | Task has unmet dependency | Suggest completing dependency first / skip and record blocker |
-| Unclear specification | Decide based on conventions and best practices / return to `prospec-plan` to supplement (`scale: quick`: supplement proposal.md instead — `prospec-plan` refuses quick) |
+| Unclear or overturned specification | Decide by conventions; when a finding overturns a task, REQ, acceptance scenario or direction, follow [`references/scope-change.md`](references/scope-change.md) |
 | Technical blocker | Record blocker, continue with other independent tasks |
 
 ## Next-Step Handoff
 
-After the Output Summary, recommend the next step in the SDD workflow order
-(`story → plan → tasks → implement → knowledge-update → review → verify → archive`, then periodic `learn`) — read
-`metadata.yaml` status and `prospec/ai-knowledge/_status-lifecycle.md` (review and learn own no
-status transition, so follow this order, not status alone). Provide the direct, actionable Skill
-identity or CLI command for the next step (e.g. `prospec-plan`), allowing smooth continuation
-without blocking on a separate confirmation turn. If the stage is terminal (`archived`), the linear
-flow is complete — point to periodic `prospec-learn` rather than a workflow successor. If the result
-does not advance (e.g. verify grade B/C/D), say so and point to the corrective step instead of
-offering the next skill.
+A decision that exists only in this conversation — a clarification, a rejected option, a deferred
+item — goes into a change artifact the next station loads, keeping recorded evidence valid where
+that is possible; frozen acceptance scenarios change only through `--amend-scenarios`; with none,
+write nothing. After the Output Summary, run `prospec status` and recommend the step it names,
+directly, not as a blocking question. When it names another station, that is a context boundary:
+the station starts from `prospec status` and the change's artifacts; continue here if the request
+runs past this station, else recommend a new context. At a terminal stage (`archived`) point to
+periodic `prospec-learn`; when the result does not advance (e.g. verify grade B/C/D), say so and
+point to the corrective step.

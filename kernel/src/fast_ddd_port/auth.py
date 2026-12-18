@@ -1,3 +1,4 @@
+import asyncio
 import time
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
@@ -12,6 +13,7 @@ from fastapi import Depends
 from fastapi.params import Depends as DependsParam
 
 from fast_ddd.context import User
+from fast_ddd_port._jwks_refresh import RefreshCoordinator as _RefreshCoordinator
 from fast_ddd_port.problems import HttpProblem
 from fast_ddd_port.settings import JwtSettings
 
@@ -27,27 +29,40 @@ class Principal:
 
 
 class JwksCache:
-    """Signing keys by ``kid``; refetched when expired or when an unknown ``kid`` shows up."""
+    """Signing keys by ``kid``, with one demand-driven refresh per cache at a time."""
 
     def __init__(self, url: str, client: httpx2.AsyncClient, max_age_seconds: int) -> None:
         self._url = url
         self._client = client
-        self._max_age = max_age_seconds
+        self._max_age = JwtSettings.validate_jwks_cache_seconds(max_age_seconds)
         self._keys: dict[str, jwt.PyJWK] = {}
         self._fetched_at = 0.0
+        self._coordinator = _RefreshCoordinator(self._max_age, lambda: time.monotonic())
 
-    async def key_for(self, kid: str) -> jwt.PyJWK | None:
-        expired = time.monotonic() - self._fetched_at > self._max_age
-        if expired or kid not in self._keys:
-            await self._refresh()
+    def _lookup(self, kid: str) -> jwt.PyJWK | None:
+        if time.monotonic() - self._fetched_at > self._max_age:
+            return None
         return self._keys.get(kid)
 
-    async def _refresh(self) -> None:
+    async def key_for(self, kid: str) -> jwt.PyJWK | None:
+        if (key := self._lookup(kid)) is not None:
+            return key
+        await self._coordinator.refresh(self._refresh)
+        return self._lookup(kid)
+
+    async def _refresh(self) -> float:
         response = await self._client.get(self._url, timeout=5.0)
         response.raise_for_status()
         key_set = jwt.PyJWKSet.from_dict(cast(dict[str, Any], response.json()))
-        self._keys = {key.key_id: key for key in key_set.keys if key.key_id}
+        keys = {kid: key for key in key_set.keys if isinstance(kid := key.key_id, str) and kid}
+        if not keys:
+            raise ValueError("JWKS has no usable keys")
+        task = asyncio.current_task()
+        if task is not None and task.cancelling():
+            raise asyncio.CancelledError
+        self._keys = keys
         self._fetched_at = time.monotonic()
+        return self._fetched_at
 
 
 class JwtVerifier:

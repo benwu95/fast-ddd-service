@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from fast_ddd_adapter.observability import TelemetryExporter
@@ -19,6 +19,13 @@ class JwtSettings(BaseModel):
     permissions_format: Literal["space_separated", "list"]
     leeway_seconds: int = 30
     jwks_cache_seconds: int = 300
+
+    @field_validator("jwks_cache_seconds")
+    @classmethod
+    def validate_jwks_cache_seconds(cls, seconds: int) -> int:
+        if seconds <= 0:
+            raise ValueError("jwks_cache_seconds must be positive")
+        return seconds
 
 
 class KernelSettings(BaseSettings):

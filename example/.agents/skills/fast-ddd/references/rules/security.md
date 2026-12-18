@@ -22,7 +22,8 @@ Source: design §10 (OWASP API Security Top 10 2023). The kernel enforces most o
 
 - The kernel's unit-of-work middleware verifies the JWT before the router runs and then sets the user and organization context. Services write no token handling. Paths without authentication come from `public_paths` in settings (health and OpenAPI by default).
 - JWT settings (`JwtSettings`): `issuer`, `audience`, `jwks_url`, `user_id_claim`, `organization_id_claim`, `permissions_claim` and `permissions_format` have no defaults; the service fails to start without them. Keys come from the JWKS URL; the kernel verifies `iss`, `aud`, `exp` and `nbf` and accepts only the `algorithms` whitelist (RS256 and ES256 by default).
-- Failures return 401 with `WWW-Authenticate: Bearer` (`auth.unauthenticated`), or with `error="invalid_token"` (`auth.token_invalid`, `auth.token_expired`).
+- Before changing the issuer's signing keys or upgrading the kernel, follow the JWKS rotation instructions in `docs/template-operations.md`.
+- Missing or invalid tokens return 401 with `WWW-Authenticate: Bearer` (`auth.unauthenticated`), or with `error="invalid_token"` (`auth.token_invalid`, `auth.token_expired`).
 - Every route declares one permission with `dependencies=[require("<aggregate>:<action>")]` from `fast_ddd_port.auth`; a missing permission is 403 `auth.permission_denied`. Actions: `read`, `create`, `update`, `delete`, and the domain command's verb (`void`). A batch reuses its single operation's permission (`batch-void` needs `invoice:void`).
 - User and organization come only from the token, never from the path, query or body.
 - Tokens travel in `Authorization: Bearer`, not cookies, so no CSRF protection is needed; switching to cookies requires CSRF protection and `SameSite` together.

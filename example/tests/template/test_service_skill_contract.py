@@ -320,6 +320,40 @@ def test_rule_files_cover_their_design_topics(rule: str) -> None:
         assert section(text, heading)
 
 
+def test_jwks_rotation_guidance() -> None:
+    security = (SKILL_DIR / "references/rules/security.md").read_text()
+    auth = section(security, "Authentication and authorization")
+    links = [line for line in auth.splitlines() if "JWKS rotation" in line]
+    assert links == [
+        "- Before changing the issuer's signing keys or upgrading the kernel, follow "
+        "the JWKS rotation instructions in `docs/template-operations.md`."
+    ]
+    guide = (ROOT / "template/docs/template-operations.md").read_text()
+    rotation = section(guide, "JWKS 金鑰輪替")
+    steps = re.findall(r"^([0-9]+)\. \*\*(.+?)\*\* (.+)$", rotation, re.MULTILINE)
+    assert [(number, title) for number, title, _ in steps] == [
+        ("1", "檢查設定"),
+        ("2", "估算流量"),
+        ("3", "安排輪替"),
+        ("4", "升級服務"),
+    ]
+    settings, limits, rollover, upgrade = [text for _, _, text in steps]
+    assert "JWT__JWKS_CACHE_SECONDS" in settings
+    assert "正整數" in settings
+    assert "每個驗證器" in limits
+    assert "5 秒與 TTL 的較小值" in limits
+    assert "失敗後退避 5 秒" in limits
+    assert "最多傳送 3 次" in limits
+    assert "所有程序" in limits
+    assert "gateway" in limits
+    assert "預先發布" in rollover
+    assert "舊 token" in rollover
+    assert "在途" in rollover
+    assert "下一次" in rollover
+    assert "kernel" in upgrade
+    assert "uv.lock" in upgrade
+
+
 def test_decision_records_cover_each_design_decision() -> None:
     text = (SKILL_DIR / "references/decisions.md").read_text()
 

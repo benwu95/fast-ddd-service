@@ -1,7 +1,7 @@
 ---
 feature: service-template
 status: active
-last_updated: 2026-12-12
+last_updated: 2026-12-18
 story_count: 12
 req_count: 34
 ---
@@ -74,6 +74,8 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 必要設定與 DB／MQ 可用，THEN 三角色各自啟動、通過角色 health 並可終止；零業務 subscriber／task／cron 仍可操作，不加入假業務 handler。
 - WHEN 正常終止、startup 或執行元件失敗，THEN 已取得資源依既有 lifecycle 清理、停止有時限，未完成工作不誤報成功；實際程序 signal 與容器停止測試補充通用故障注入。
 - WHEN 安裝 kernel 產物或以服務 lock 建容器，THEN 四個 package 的 py.typed／正式 migrations 可用，test-only branch 不進產物，三角色不依賴 host venv 或 kernel source checkout。
+- WHEN 使用要求 HTTPS 金鑰來源的 kernel 啟動 API、consumer 或 worker，THEN 各角色先依 REQ-KERNEL-005 讀取設定，來源無效時停止啟動。
+- WHEN 產生服務的維運文件與 fast-ddd 指引，THEN 說明如何依可信供應者資料核對 issuer 與最終 HTTPS 金鑰位置、在升級前遷移 HTTP 設定，並區分 Copier 更新與服務自行更新 kernel 版本及 lock 的步驟。
 
 ---
 
@@ -528,6 +530,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-18 | require-jwks-https | MODIFIED REQ-TEMPLATE-003 | REQ-TEMPLATE-003 |
 | 2026-12-12 | extend-shared-schema-takeover | MODIFIED REQ-TEMPLATE-015 | REQ-TEMPLATE-015 |
 | 2026-12-12 | guard-legacy-socketio | MODIFIED REQ-TEMPLATE-031 | REQ-TEMPLATE-031 |
 | 2026-12-12 | verify-stream-recovery | MODIFIED REQ-TEMPLATE-032 | REQ-TEMPLATE-032 |

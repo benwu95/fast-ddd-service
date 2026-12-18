@@ -1,7 +1,7 @@
 ---
 feature: service-template
 status: active
-last_updated: 2026-12-12
+last_updated: 2026-12-18
 story_count: 12
 req_count: 34
 ---
@@ -74,6 +74,8 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN 必要設定與 DB／MQ 可用，THEN 三角色各自啟動、通過角色 health 並可終止；零業務 subscriber／task／cron 仍可操作，不加入假業務 handler。
 - WHEN 正常終止、startup 或執行元件失敗，THEN 已取得資源依既有 lifecycle 清理、停止有時限，未完成工作不誤報成功；實際程序 signal 與容器停止測試補充通用故障注入。
 - WHEN 安裝 kernel 產物或以服務 lock 建容器，THEN 四個 package 的 py.typed／正式 migrations 可用，test-only branch 不進產物，三角色不依賴 host venv 或 kernel source checkout。
+- WHEN 使用要求 HTTPS 金鑰來源的 kernel 啟動 API、consumer 或 worker，THEN 各角色先依 REQ-KERNEL-005 讀取設定，來源無效時停止啟動。
+- WHEN 產生服務的維運文件與 fast-ddd 指引，THEN 說明如何依可信供應者資料核對 issuer 與最終 HTTPS 金鑰位置、在升級前遷移 HTTP 設定，並區分 Copier 更新與服務自行更新 kernel 版本及 lock 的步驟。
 
 ---
 
@@ -213,6 +215,9 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN skill 依工作流程產生程式碼，THEN 可載入分層、時間、序列化、路由、status code 與錯誤代碼、命名、資安規則與決策紀錄的 reference。
 - WHEN Claude Code、Codex 或 agy 以自動觸發或手動呼叫載入 skill，THEN 能讀取 `references/` 下的檔案。
 - WHEN 在新產生的服務中依工作流程新增 bounded context，THEN 產出通過服務的 `make check`。
+- WHEN 新增 aggregate 或擴充其指令、批次操作，THEN 工作流程要求逐操作確認必要權限、資料範圍與拒絕結果，未知共享政策時先向服務擁有者釐清。
+- WHEN 依需求驗收組織共享與限本人政策，THEN 使用同組織且具有相同操作權限的兩個身分，確認共享資料可共用、限本人時清單與總數、單筆查詢、修改、刪除和既有批次逐筆遵守限制，拒絕的寫入不改資料或新增事件，跨組織仍不可見。
+- WHEN 檢視新服務的授權規則及參考副本，THEN 取得同步的政策與測試指引，Invoice 七條路由均依獨立預期權限表以合法請求、有效身分且只缺必要權限驗證 403 與 `auth.permission_denied`，保留匿名 401、成功與跨組織 404 測試。
 
 #### REQ-TEMPLATE-025: brownfield PostgreSQL 原生寫入驗證
 `fast-ddd` 的測試規則提供可重跑的 brownfield PostgreSQL 寫入契約與鎖定範例。
@@ -528,6 +533,8 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-18 | require-jwks-https | MODIFIED REQ-TEMPLATE-003 | REQ-TEMPLATE-003 |
+| 2026-12-18 | require-aggregate-authorization | MODIFIED REQ-TEMPLATE-011 | REQ-TEMPLATE-011 |
 | 2026-12-12 | extend-shared-schema-takeover | MODIFIED REQ-TEMPLATE-015 | REQ-TEMPLATE-015 |
 | 2026-12-12 | guard-legacy-socketio | MODIFIED REQ-TEMPLATE-031 | REQ-TEMPLATE-031 |
 | 2026-12-12 | verify-stream-recovery | MODIFIED REQ-TEMPLATE-032 | REQ-TEMPLATE-032 |

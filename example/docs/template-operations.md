@@ -89,12 +89,19 @@ uvx --python 3.13.12 --from copier==9.19.1 copier copy \
 
 `kernel_path` 相對於產物的 `pyproject.toml`；path 模式仍使用自己的 lock 與 venv。workspace 模式供框架 `example/` 使用。生成不建立 lock、不執行 hooks、安裝或 DB migrations；lock 由服務產生並追蹤，真實機密以環境設定供應。
 
+## JWKS 來源與升級順序
+
+1. 依身分供應者的可信資料核對 `issuer` 和 `jwks_uri`，使用最終的絕對 HTTPS 位置。兩者可以分屬不同主機。確認憑證鏈受信任且主機名稱相符，下載金鑰不跟隨重新導向。
+2. 升級前，將 `JWT` JSON 的 `jwks_url` 及環境變數 `JWT__JWKS_URL` 中的 HTTP 位置換成上述位置，包含 loopback 和測試設定。不得內嵌帳密或片段。先用舊版驗證合法 JWT 仍可使用，勿停用 TLS 驗證。
+3. 既有服務依「可選的骨架更新」執行 `copier update`。更新不會替換既有 `pyproject.toml` 與 `uv.lock`。手動指定包含 HTTPS 檢查的 kernel release tag、完整 Git SHA 或本機 path。新服務也要核對實際安裝版本，v0.2.1 尚未強制此檢查。
+4. 執行 `uv lock --upgrade-package fast-ddd-kernel`、`uv sync --frozen`、`make kernel-version` 與 `make check`。確認三個角色可啟動，並以受保護的 API 驗證金鑰下載。若須回復原版本與 lock，保留 HTTPS 設定。
+
 ## JWKS 金鑰輪替
 
 以下適用於已包含共用 JWKS 更新機制的 kernel。v0.2.1 尚未限制連續更新。
 
 1. **檢查設定** 升級前檢查各角色的 `JWT` JSON 中的 `jwks_cache_seconds` 和環境變數 `JWT__JWKS_CACHE_SECONDS`。TTL 為正整數秒，預設 300。零或負值會使服務啟動失敗。先依金鑰撤回要求選定正值，若必須停用快取則暫緩升級。
-2. **估算流量** 每個驗證器只共用一個進行中的更新。成功後的最短間隔是 5 秒與 TTL 的較小值，失敗後退避 5 秒，均從結束起算。預設 HTTP transport 遇網路錯誤或逾時，每次更新最多傳送 3 次，收到 HTTP 錯誤狀態不重試。預設每個持續運作的驗證器在任一半開的 60 秒區間內最多開始 12 次更新。將所有程序內各驗證器的上限加總，重啟須另計冷啟動。入口 TLS、request body 大小及 rate limit 仍由 gateway 負責。
+2. **估算流量** 每個驗證器只共用一個進行中的更新。HTTP 的 5 秒逾時分別套用於各次 I/O，整輪更新沒有總時限。若上游持續緩慢傳送資料，所有需要更新的請求都會等候。成功後的最短間隔是 5 秒與 TTL 的較小值，失敗後退避 5 秒，均從結束起算。預設 HTTP transport 遇網路錯誤或逾時，每次更新最多傳送 3 次，收到 HTTP 錯誤狀態不重試。預設每個持續運作的驗證器在任一半開的 60 秒區間內最多開始 12 次更新。將所有程序內各驗證器的上限加總，重啟須另計冷啟動。入口 TLS、request body 大小及 rate limit 仍由 gateway 負責。
 3. **安排輪替** 請 IdP 預先發布具有新 `kid` 的公鑰，確認各來源皆可取得後，預留在途更新完成與上述間隔，再開始簽發新 token。保留舊公鑰至舊 token 失效。快取過期或查無 `kid` 時才依需求更新，間隔屆滿後須另計下一次請求及下載時間。間隔內未知金鑰回 401。以相同 `kid` 更換金鑰不會因簽章錯誤而立即更新。
 4. **升級服務** 依「可選的骨架更新」取得新版指引。Copier 不會代為升級 kernel，請手動更新包含此修正的 kernel 版本或 Git pin 及 `uv.lock`，執行 `make kernel-version`、`make check` 並驗證輪替。
 

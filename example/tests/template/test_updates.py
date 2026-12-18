@@ -231,9 +231,9 @@ def test_template_update_renders_the_new_kernel_version_without_upgrading_depend
     git(tmp_path, "clone", "--quiet", str(template_repository), str(source))
     default = f"  default: {KERNEL_VERSION}\n"
     replace_once(source / "copier.yml", default + "  when: false\n", default)
-    guide = source / "template/docs/template-operations.md"
-    current = guide.read_text()
-    replace_once(guide, "## JWKS 金鑰輪替", "## 舊版金鑰指引")
+    guide = Path("docs/template-operations.md")
+    current_guide = (source / "template" / guide).read_text()
+    (source / "template" / guide).write_text("Previous operations guide\n")
     commit(source)
     git(source, "tag", "v0.0.9")
     run_copy(
@@ -256,12 +256,14 @@ def test_template_update_renders_the_new_kernel_version_without_upgrading_depend
     replace_once(
         source / "copier.yml", default, f"  default: {NEW_KERNEL_VERSION}\n  when: false\n"
     )
-    guide.write_text(current)
+    (source / "template" / guide).write_text(current_guide)
     publish_revision(source)
 
     update_service(service)
 
-    assert (service / "docs/template-operations.md").read_text() == current
+    assert (service / guide).read_text() == current_guide
+    assert "## JWKS 來源與升級順序" in current_guide
+    assert "## JWKS 金鑰輪替" in current_guide
     answers = yaml.safe_load((service / ".copier-answers.yml").read_text())
     assert "kernel_version" not in answers
     assert answers["_commit"] == NEW_REVISION

@@ -54,6 +54,10 @@ req_count: 3
 - WHEN 生成服務操作文件，THEN 說明更新及退避間隔、在途時間與下一次需求、各程序及部署上限、預先發布與重疊保留金鑰、非正有效秒數的遷移，以及更新 kernel 和 lock 的步驟。
 - WHEN 已驗證身份操作組織資源，THEN tenant 來自已驗證身份，body 不得覆寫 organization、doer、creator、status 等受保護欄位；跨組織資源回 404，batch 沿用對應單筆權限。
 - WHEN 部署服務的對外入口，THEN body 大小、TLS 與 rate limit 保持設計的 gateway 責任，測試與文件標明此部署前提，不虛構本服務已提供 gateway 保護。
+- WHEN 以 JWT JSON 或 JWT__JWKS_URL 載入有效的絕對 HTTPS 金鑰位置，THEN 保留其主機、有效連接埠、路徑與查詢參數。
+- WHEN 設定的 jwks_url 為 HTTP（含 loopback）、相對位置、主機或連接埠無效、含內嵌帳密或片段，THEN 讀取設定失敗，錯誤文字指出 jwks_url 並隱藏輸入，驗證過程不發出網路請求。
+- WHEN 建立 JWKS 快取，THEN 對金鑰位置套用與設定相同的 HTTPS 限制。
+- WHEN 服務以預設 HTTP client 下載 JWKS，THEN 驗證 TLS 憑證與主機名稱，驗證失敗時不採用該次金鑰或改用明文。金鑰下載請求停用自動轉址，收到轉址時不更新快取。
 
 ---
 
@@ -95,6 +99,7 @@ Client 可用共用的 Problem Details 契約處理 API、角色探針與自有 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
 | 2026-12-18 | bound-jwks-refresh | MODIFIED REQ-KERNEL-005 | REQ-KERNEL-005 |
+| 2026-12-18 | require-jwks-https | MODIFIED REQ-KERNEL-005 | REQ-KERNEL-005 |
 | 2026-12-12 | fix-problem-etag | MODIFIED REQ-KERNEL-018 | REQ-KERNEL-018 |
 | 2026-12-11 | standardize-http-problem-details | ADDED REQ-KERNEL-018 | REQ-KERNEL-018 |
 | 2026-10-17 | replan-phase-one | 建立已驗收能力基準 | US-1, REQ-KERNEL-004, REQ-KERNEL-005 |

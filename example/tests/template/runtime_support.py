@@ -119,9 +119,6 @@ def runtime_environment(
     infrastructure: RuntimeInfrastructure, port: int, **overrides: str
 ) -> dict[str, str]:
     environment = isolated_environment()
-    for key in list(environment):
-        if key.startswith("JWT__"):
-            environment.pop(key)
     environment.update(
         SERVICE_NAME="template-runtime-smoke",
         DATABASE_URL=infrastructure.database_url,
@@ -130,7 +127,7 @@ def runtime_environment(
             {
                 "issuer": "smoke",
                 "audience": "smoke",
-                "jwks_url": "http://127.0.0.1:1/jwks",
+                "jwks_url": "https://127.0.0.1:1/jwks",
                 "user_id_claim": "sub",
                 "organization_id_claim": "organization_id",
                 "permissions_claim": "permissions",

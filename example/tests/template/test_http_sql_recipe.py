@@ -2,10 +2,12 @@ import asyncio
 import json
 import re
 import signal
+import ssl
 import time
 from collections.abc import Generator
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from ipaddress import IPv4Address
 from pathlib import Path
 from threading import Thread
 from uuid import UUID
@@ -13,8 +15,15 @@ from uuid import UUID
 import asyncpg
 import httpx2
 import jwt
+import pendulum
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
+from fast_ddd_adapter.http_client import create_http_client
+from fast_ddd_port.auth import JwtVerifier
+from fast_ddd_port.settings import JwtSettings
 from jwt.algorithms import RSAAlgorithm
 from testcontainers.community.postgres import PostgresContainer
 
@@ -66,20 +75,107 @@ def wired_http_sql_service(http_sql_service: Path) -> Path:
     return http_sql_service
 
 
-@pytest.fixture
-def jwks(tmp_path: Path) -> Generator[tuple[str, rsa.RSAPrivateKey]]:
-    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+def _tls_context(directory: Path, address: str) -> tuple[ssl.SSLContext, Path]:
+    now = pendulum.now("UTC")
+    ca_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    ca_name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "JWKS test CA")])
+    base = (
+        x509.CertificateBuilder()
+        .issuer_name(ca_name)
+        .not_valid_before(now.subtract(minutes=5))
+        .not_valid_after(now.add(hours=1))
+    )
+    ca = (
+        base.subject_name(ca_name)
+        .public_key(ca_key.public_key())
+        .serial_number(x509.random_serial_number())
+        .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
+        .add_extension(
+            x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key()), critical=False
+        )
+        .add_extension(
+            x509.KeyUsage(
+                digital_signature=True,
+                content_commitment=False,
+                key_encipherment=False,
+                data_encipherment=False,
+                key_agreement=False,
+                key_cert_sign=True,
+                crl_sign=True,
+                encipher_only=False,
+                decipher_only=False,
+            ),
+            critical=True,
+        )
+        .sign(ca_key, hashes.SHA256())
+    )
+    server_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    certificate = (
+        base.subject_name(x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, address)]))
+        .public_key(server_key.public_key())
+        .serial_number(x509.random_serial_number())
+        .add_extension(
+            x509.SubjectAlternativeName([x509.IPAddress(IPv4Address(address))]), critical=False
+        )
+        .add_extension(
+            x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()), critical=False
+        )
+        .sign(ca_key, hashes.SHA256())
+    )
+    ca_path, chain = directory / "ca.pem", directory / "server.pem"
+    ca_path.write_bytes(ca.public_bytes(Encoding.PEM))
+    chain.write_bytes(
+        certificate.public_bytes(Encoding.PEM)
+        + server_key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption())
+    )
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(chain)
+    chain.unlink()
+    return context, ca_path
+
+
+@contextmanager
+def _serve_keys(
+    key: rsa.RSAPrivateKey, context: ssl.SSLContext | None, redirect: str | None = None
+) -> Generator[tuple[str, list[str]]]:
     jwk = RSAAlgorithm.to_jwk(key.public_key(), as_dict=True)
-    (tmp_path / "jwks.json").write_text(json.dumps({"keys": [{**jwk, "kid": "smoke"}]}))
-    handler = partial(SimpleHTTPRequestHandler, directory=str(tmp_path))
-    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+    body = json.dumps({"keys": [{**jwk, "kid": "smoke"}]}).encode()
+    requests: list[str] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            requests.append(self.path)
+            if self.path != "/jwks.json":
+                self.send_error(404)
+            elif redirect:
+                self.send_response(302)
+                self.send_header("Location", redirect)
+                self.end_headers()
+            else:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(body)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        if context:
+            server.socket = context.wrap_socket(server.socket, server_side=True)
+        scheme = "https" if context else "http"
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            yield f"http://127.0.0.1:{server.server_port}/jwks.json", key
+            yield f"{scheme}://127.0.0.1:{server.server_port}/jwks.json", requests
         finally:
             server.shutdown()
             thread.join(timeout=5)
+
+
+@pytest.fixture
+def jwks(tmp_path: Path) -> Generator[tuple[str, rsa.RSAPrivateKey, Path]]:
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    context, ca = _tls_context(tmp_path, "127.0.0.1")
+    with _serve_keys(key, context) as (url, _):
+        yield url, key, ca
 
 
 def http_environment(database_url: str, jwks_url: str) -> dict[str, str]:
@@ -101,11 +197,7 @@ def http_environment(database_url: str, jwks_url: str) -> dict[str, str]:
         TELEMETRY_EXPORTER="none",
         LOG_LEVEL="INFO",
     )
-    return {
-        name: value
-        for name, value in environment.items()
-        if name.upper() != "RABBITMQ_URL" and not name.upper().startswith("JWT__")
-    }
+    return {name: value for name, value in environment.items() if name.upper() != "RABBITMQ_URL"}
 
 
 async def seed_events(dsn: str) -> None:
@@ -143,10 +235,10 @@ def auth_headers(
 
 @pytest.mark.parametrize("generated_service", ["path"], indirect=True)
 def test_http_sql_recipe_serves_auth_sql_and_reports_database_outage(
-    wired_http_sql_service: Path, jwks: tuple[str, rsa.RSAPrivateKey], tmp_path: Path
+    wired_http_sql_service: Path, jwks: tuple[str, rsa.RSAPrivateKey, Path], tmp_path: Path
 ) -> None:
     service = wired_http_sql_service
-    jwks_url, key = jwks
+    jwks_url, key, ca = jwks
     with PostgresContainer(
         "postgres:18", driver="asyncpg", username="smoke", password="smoke", dbname="smoke"
     ) as postgres:
@@ -161,6 +253,7 @@ def test_http_sql_recipe_serves_auth_sql_and_reports_database_outage(
             "heads",
             environment=environment,
         )
+        environment["SSL_CERT_FILE"] = str(ca)
         asyncio.run(seed_events(postgres.get_connection_url(driver=None)))
         port = unused_port()
         command = (
@@ -289,6 +382,37 @@ asyncio.run(probe())
 """,
         str(fail_startup),
         environment=http_environment(
-            "postgresql+asyncpg://smoke:smoke@127.0.0.1:1/smoke", "http://127.0.0.1:1/jwks.json"
+            "postgresql+asyncpg://smoke:smoke@127.0.0.1:1/smoke", "https://127.0.0.1:1/jwks.json"
         ),
     )
+
+
+@pytest.mark.parametrize("case", ["trusted", "unknown-ca", "wrong-host", "redirect"])
+async def test_jwks_tls(case: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    address = "127.0.0.2" if case == "wrong-host" else "127.0.0.1"
+    context, ca = _tls_context(tmp_path, address)
+    if case == "unknown-ca":
+        other = tmp_path / "other"
+        other.mkdir()
+        _, ca = _tls_context(other, address)
+    monkeypatch.setenv("SSL_CERT_FILE", str(ca))
+    with (
+        _serve_keys(key, None) as (http, plaintext),
+        _serve_keys(key, context, http if case == "redirect" else None) as (url, requests),
+    ):
+        settings = JwtSettings.model_validate_json(http_environment("unused", url)["JWT"])
+        token = auth_headers(key, ORGANIZATIONS[0])["Authorization"].removeprefix("Bearer ")
+        async with create_http_client("jwks", base_url="", timeout=5.0, retries=0) as client:
+            verifier = JwtVerifier(settings, client)
+            if case == "trusted":
+                assert (await verifier.verify(token)).organization_id == ORGANIZATIONS[0]
+            elif case == "redirect":
+                with pytest.raises(httpx2.HTTPStatusError) as error:
+                    await verifier.verify(token)
+                assert error.value.response.status_code == 302
+            else:
+                with pytest.raises(httpx2.ConnectError, match="CERTIFICATE_VERIFY_FAILED"):
+                    await verifier.verify(token)
+        assert requests == (["/jwks.json"] if case in {"trusted", "redirect"} else [])
+        assert not plaintext

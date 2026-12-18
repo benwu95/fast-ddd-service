@@ -20,14 +20,15 @@ from fast_ddd_port.settings import KernelSettings, load_settings
 from tests.port.app_under_test import JWT_SETTINGS
 
 
-def test_settings_fail_without_jwt_claim_names(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SERVICE_NAME", "svc")
-    monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://x/y")
-    monkeypatch.setenv("JWT__ISSUER", "iss")
-    monkeypatch.setenv("JWT__AUDIENCE", "aud")
-    monkeypatch.setenv("JWT__JWKS_URL", "https://jwks")
-
-    with pytest.raises(ValidationError) as error:
+def test_settings_fail_without_jwt_claim_names() -> None:
+    env = {
+        "SERVICE_NAME": "svc",
+        "DATABASE_URL": "postgresql+asyncpg://x/y",
+        "JWT__ISSUER": "iss",
+        "JWT__AUDIENCE": "aud",
+        "JWT__JWKS_URL": "https://jwks",
+    }
+    with patch.dict(os.environ, env, clear=True), pytest.raises(ValidationError) as error:
         load_settings(KernelSettings)
 
     missing = {e["loc"][-1] for e in error.value.errors() if e["type"] == "missing"}
@@ -131,3 +132,74 @@ async def test_numbered_error_field_returns_invalid_problem_over_http() -> None:
     assert response.headers["content-type"] == "application/problem+json"
     assert response.json()["params"] == {"line1A": "bad", "postalCode": "123"}
     assert response.json()["detail"] == "Invalid bad for 123"
+
+
+@pytest.mark.parametrize("source", ["JWT", "JWT__JWKS_URL"])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://issuer.test/keys",
+        "HTTPS://issuer.test:443/keys?a=@example",
+        "https://[::1]:8443/keys",
+        "https://例子.test/keys",
+        "https://127.0.0.1:443/keys",
+    ],
+)
+def test_jwks_settings_preserve_https_url(source: str, url: str) -> None:
+    assert _load_jwks_settings(source, url).jwt.jwks_url == url
+
+
+@pytest.mark.parametrize("source", ["JWT", "JWT__JWKS_URL"])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://issuer.test/keys",
+        "https:///keys",
+        "invalid",
+        "/relative",
+        "http://127.0.0.1/keys",
+        "https://issuer.test:",
+        "https://issuer.test:0",
+        "https://issuer.test:65536",
+        "https://issuer.test:xyz",
+        "https://@issuer.test",
+        "https://user:private-value@issuer.test",
+        "https://issuer.test/keys#",
+        "https://issuer.test/keys#private-value",
+        "https://.bad..name/keys",
+        "https://-bad.test/keys",
+        "https://issuer.test/bad path",
+        "https://issuer.test\\keys",
+        "https://issuer.test/\nkeys",
+        "https://127.1/keys",
+    ],
+)
+def test_jwks_settings_fail_offline_without_echoing_input(source: str, url: str) -> None:
+    with pytest.raises(ValidationError) as raised:
+        _load_jwks_settings(source, url)
+    assert [error["loc"] for error in raised.value.errors()] == [("jwt", "jwks_url")]
+    assert "private-value" not in str(raised.value)
+    assert "input_value" not in str(raised.value)
+
+
+def _load_jwks_settings(source: str, url: str) -> KernelSettings:
+    jwt = {
+        "issuer": "private-value",
+        "audience": "test",
+        "jwks_url": url,
+        "user_id_claim": "sub",
+        "organization_id_claim": "org",
+        "permissions_claim": "scope",
+        "permissions_format": "list",
+    }
+    env = {"SERVICE_NAME": "svc", "DATABASE_URL": "unused"}
+    if source == "JWT":
+        env["JWT"] = json.dumps(jwt)
+    else:
+        env.update({f"JWT__{name.upper()}": value for name, value in jwt.items()})
+    with (
+        patch.dict(os.environ, env, clear=True),
+        patch("socket.getaddrinfo", side_effect=AssertionError("unexpected DNS lookup")),
+        patch("socket.socket.connect", side_effect=AssertionError("unexpected connection")),
+    ):
+        return load_settings(KernelSettings)

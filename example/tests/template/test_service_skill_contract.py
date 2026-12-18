@@ -342,6 +342,59 @@ def test_aggregate_workflow_generates_only_default_crud() -> None:
     assert defaults == ["list", "get", "create", "PATCH", "delete"]
 
 
+def test_generated_authorization_contract(template_repository: Path, tmp_path: Path) -> None:
+    run_copy(str(template_repository), tmp_path, defaults=True, vcs_ref="HEAD", quiet=True)
+    refs = tmp_path / ".agents/skills/fast-ddd/references"
+    for workflow in ("aggregate", "domain-command", "batch-operation"):
+        text = (refs / f"workflows/{workflow}.md").read_text()
+        steps = section(text, "Steps")
+        assert steps.split("1. ", 1)[0].strip() == (
+            "Before writing code, resolve the resource visibility policy in "
+            "`references/rules/security.md`."
+        )
+        assert "references/rules/testing.md" in section(text, "Required tests")
+
+    policy = section((refs / "rules/security.md").read_text(), "Resource visibility")
+    assert "ask the service owner before generating code" in policy
+    assert "| Operation | Required permission | Visible resources | Denial |" in policy
+    assert markdown_rows(policy) == [
+        ["List and count", "`expense:read`", "Own expenses", "Exclude from items and total"],
+        ["Get", "`expense:read`", "Own expenses", "404"],
+        ["Update", "`expense:update`", "Own expenses", "404"],
+        ["Delete", "`expense:delete`", "Own expenses", "404"],
+    ]
+    rules = [line for line in policy.splitlines() if line.startswith("- ")]
+    assert len(rules) == 4, rules
+    for rule, required in zip(
+        rules,
+        (
+            ("tenant filter", "Keep this policy for billing"),
+            ("verified principal", "Reject client attempts", "reassignment"),
+            ("items and total before pagination", "under lock", "concurrent revocation"),
+            ("each batch item", "fallback", "data, version and events unchanged"),
+        ),
+        strict=True,
+    ):
+        assert all(term in rule for term in required), rule
+
+    tests = section((refs / "rules/testing.md").read_text(), "Authorization tests")
+    expected = {
+        "Organization sharing": ("list, count, read and change", "other's shared records"),
+        "Owner only": ("items and total", "get, PATCH, DELETE", "stale version"),
+        "Mixed batch": ("visible and hidden", "each result", "as its owner"),
+        "Missing permission": ("remove only", "403", "auth.permission_denied", "expect success"),
+    }
+    rows = markdown_rows(tests)
+    assert [row[0] for row in rows] == list(expected)
+    for case, behavior in rows:
+        assert all(term in behavior for term in expected[case]), (case, behavior)
+    assert "compare the stored version, content and event history" in tests
+    for name in ("test_invoice_api.py", "test_invoice_http_contract.py"):
+        path = f"tests/port/{name}"
+        assert f"references/example/{path}" in tests
+        assert (refs / "example" / path).read_bytes() == (ROOT / "example" / path).read_bytes()
+
+
 def test_every_referenced_skill_path_exists() -> None:
     missing = [
         (path.relative_to(SKILL_DIR).as_posix(), reference)

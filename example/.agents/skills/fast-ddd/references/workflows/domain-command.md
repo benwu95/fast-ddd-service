@@ -43,6 +43,8 @@ Placeholders as in `references/workflows/aggregate.md`, plus `<command>` (snake_
 
 ## Steps
 
+Before writing code, resolve the resource visibility policy in `references/rules/security.md`.
+
 1. Name the command after the business act and agree on its invariant with the user: which states allow it, what it changes, what it takes as input.
 2. First command that needs a state transition: add `<Aggregate>Status(StrEnum)` with lowercase values; the initial value describes the business state (the example uses `active`, not `created`). Add the status and any audit fields (for example `voided_at`, `void_reason`) to `__init__` with defaults, the ORM model, both mapping directions, the response model and a list filter. Existing commands that must not run in the new state call the same guard (`Invoice.update` and `Invoice.delete` call `_ensure_active`).
 3. Error: a `DomainError` subclass named after the rejected rule (`<Aggregate>Already<Commanded>`), code `<context>.<aggregate>.<reason>`, `kind = ErrorKind.CONFLICT` (409) because the request could succeed in another state; `ErrorKind.INVALID` (422) only when the input can never succeed. Params are dataclass fields whose camelCase names match the `message` placeholders.
@@ -55,6 +57,8 @@ Placeholders as in `references/workflows/aggregate.md`, plus `<command>` (snake_
 10. Write the tests, then `make check`.
 
 ## Required tests
+
+Apply the Authorization tests in `references/rules/testing.md` to each operation below.
 
 - Domain (`tests/core/test_<aggregate>.py`): the allowed transition changes state and records exactly one event; repeating it or running it from a disallowed state raises the specific error with its params; other commands guarded by the new state are rejected. Follow `test_void_moves_active_to_voided_once` and `test_voided_invoices_are_frozen` in `references/example/tests/core/test_invoice.py`.
 - API (`tests/port/test_<aggregate>_api.py`): 200 with the new `ETag` and state, 409 with the domain code and params on the second call, 412 stale `If-Match`, 428 missing, 404 for another organization, 403 without `<aggregate>:<command>`, 422 for invalid arguments, list filtering by the new status. Follow `test_delete_and_void` and `test_write_preconditions` in `references/example/tests/port/test_invoice_api.py` and the void cases in `references/example/tests/port/test_invoice_http_contract.py`.

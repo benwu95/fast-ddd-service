@@ -1,3 +1,4 @@
+import os
 from typing import Any
 from unittest.mock import AsyncMock, Mock
 
@@ -15,6 +16,14 @@ JWT_SETTINGS = JwtSettings(
     permissions_claim="scope",
     permissions_format="space_separated",
 )
+
+
+def environment_without_jwt() -> dict[str, str]:
+    return {
+        name: value
+        for name, value in os.environ.items()
+        if name.partition("__")[0].upper() != "JWT"
+    }
 
 
 def settings(**values: Any) -> Settings:

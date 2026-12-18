@@ -24,6 +24,19 @@ def test_subprocess_environment_uses_its_own_project(monkeypatch: pytest.MonkeyP
     assert environment["PATH"] == os.environ["PATH"]
 
 
+def test_subprocess_environment_keeps_only_explicit_jwt_settings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in ("JWT", "jwt", "Jwt", "JWT__ISSUER", "Jwt__Jwks_Url", "jwt__audience"):
+        monkeypatch.setenv(name, "inherited")
+    monkeypatch.setenv("JWT_AUDIT", "unrelated")
+    environment = isolated_environment(JWT="fixture", JWT__JWKS_URL="https://issuer.test/keys")
+    assert {
+        name: value for name, value in environment.items() if name.upper().split("__")[0] == "JWT"
+    } == {"JWT": "fixture", "JWT__JWKS_URL": "https://issuer.test/keys"}
+    assert environment["JWT_AUDIT"] == "unrelated"
+
+
 def test_snapshot_includes_uncommitted_files_and_excludes_ignored(tmp_path: Path) -> None:
     source = tmp_path / "source"
     source.mkdir()

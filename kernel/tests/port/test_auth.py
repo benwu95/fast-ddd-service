@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from jwt.algorithms import RSAAlgorithm
 
 from fast_ddd.context import User
-from fast_ddd_port.auth import JwtVerifier, Principal, ensure_permission
+from fast_ddd_port.auth import JwksCache, JwtVerifier, Principal, ensure_permission
 from fast_ddd_port.problems import HttpProblem
 from fast_ddd_port.settings import JwtSettings
 
@@ -196,3 +196,44 @@ def test_ensure_permission_accepts_granted_and_rejects_missing_permission() -> N
         ensure_permission(principal, "invoice:void")
     assert raised.value.code == "auth.permission_denied"
     assert raised.value.detail == "missing permission invoice:void"
+
+
+async def test_jwks_cache_revalidates_direct_construction(settings: JwtSettings) -> None:
+    url = "http://issuer.test/keys?token=private-value"
+    async with httpx2.AsyncClient() as client:
+        with pytest.raises(ValueError, match="jwks_url") as error:
+            JwksCache(url, client, 300)
+        assert "private-value" not in str(error.value)
+        with pytest.raises(ValueError, match="jwks_url"):
+            JwtVerifier(settings.model_copy(update={"jwks_url": url}), client)
+
+
+@pytest.mark.parametrize("scheme", ["http", "https"])
+async def test_jwks_rejects_redirect_without_replacing_cached_keys(
+    settings: JwtSettings, key: SigningKey, scheme: str
+) -> None:
+    rotated = SigningKey("rotated")
+    calls: list[str] = []
+    url = "https://例子.test:8443/keys?name=@example"
+    target = "https://xn--fsqu00a.test:8443/keys?name=@example"
+    settings = JwtSettings.model_validate({**settings.model_dump(), "jwks_url": url})
+
+    def fetch(request: httpx2.Request) -> httpx2.Response:
+        calls.append(str(request.url))
+        if len(calls) == 2:
+            return httpx2.Response(302, headers={"Location": f"{scheme}://other.test/"})
+        current = key if len(calls) == 1 else rotated
+        return httpx2.Response(200, json={"keys": [current.public]})
+
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(fetch), follow_redirects=True
+    ) as client:
+        verifier = JwtVerifier(settings, client)
+        await verifier.verify(key.token(settings))
+        with pytest.raises(httpx2.HTTPStatusError) as error:
+            await verifier.verify(rotated.token(settings))
+        assert error.value.response.status_code == 302
+        await verifier.verify(key.token(settings))
+        assert calls == [target, target]
+        await verifier.verify(rotated.token(settings))
+        assert calls == [target, target, target]

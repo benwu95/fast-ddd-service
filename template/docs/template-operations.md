@@ -89,6 +89,13 @@ uvx --python 3.13.12 --from copier==9.19.1 copier copy \
 
 `kernel_path` 相對於產物的 `pyproject.toml`；path 模式仍使用自己的 lock 與 venv。workspace 模式供框架 `example/` 使用。生成不建立 lock、不執行 hooks、安裝或 DB migrations；lock 由服務產生並追蹤，真實機密以環境設定供應。
 
+## JWKS 來源與升級順序
+
+1. 依身分供應者的可信資料核對 `issuer` 和 `jwks_uri`，使用最終的絕對 HTTPS 位置。兩者可以分屬不同主機。確認憑證鏈受信任且主機名稱相符，下載金鑰不跟隨重新導向。
+2. 升級前，將 `JWT` JSON 的 `jwks_url` 及環境變數 `JWT__JWKS_URL` 中的 HTTP 位置換成上述位置，包含 loopback 和測試設定。不得內嵌帳密或片段。先用舊版驗證合法 JWT 仍可使用，勿停用 TLS 驗證。
+3. 既有服務依「可選的骨架更新」執行 `copier update`。更新不會替換既有 `pyproject.toml` 與 `uv.lock`。手動指定包含 HTTPS 檢查的 kernel release tag、完整 Git SHA 或本機 path。新服務也要核對實際安裝版本，v0.2.1 尚未強制此檢查。
+4. 執行 `uv lock --upgrade-package fast-ddd-kernel`、`uv sync --frozen`、`make kernel-version` 與 `make check`。確認三個角色可啟動，並以受保護的 API 驗證金鑰下載。若須回復原版本與 lock，保留 HTTPS 設定。
+
 ## Schema 與三角色
 
 先準備 PostgreSQL、RabbitMQ，設定 `SERVICE_NAME`、`DATABASE_URL`、`RABBITMQ_URL` 與 `JWT`。JWT 可用 JSON 或 `JWT__*` 環境變數，必填 issuer、audience、jwks_url、user_id_claim、organization_id_claim、permissions_claim、permissions_format；claims 名稱須對應實際 issuer。DB URL 使用 `postgresql+asyncpg://...`。

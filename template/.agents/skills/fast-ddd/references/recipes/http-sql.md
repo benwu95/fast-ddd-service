@@ -109,7 +109,7 @@ Apply this recipe when deploying a generated service as an HTTP and PostgreSQL A
 +    return app
 ```
 
-2. Create the service lock and install the locked dependencies. Provision a PostgreSQL database and export `SERVICE_NAME`, `DATABASE_URL` (`postgresql+asyncpg://…`) and `JWT` as documented in `docs/template-operations.md`. Set the issuer, audience, JWKS endpoint and claim mappings for your identity provider. Leave `RABBITMQ_URL` unset for this API process.
+2. Create the service lock and install the locked dependencies. Provision a PostgreSQL database and export `SERVICE_NAME`, `DATABASE_URL` (`postgresql+asyncpg://…`) and `JWT` as documented in `docs/template-operations.md`. Verify the issuer and final HTTPS JWKS endpoint against trusted provider metadata. Keep TLS verification enabled and use the endpoint directly without redirects. Set the audience and claim mappings for your identity provider. Leave `RABBITMQ_URL` unset for this API process.
 
    ```sh
    uv lock --python 3.13.12

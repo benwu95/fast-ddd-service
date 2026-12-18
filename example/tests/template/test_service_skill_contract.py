@@ -240,6 +240,47 @@ def test_rendered_skill_names_the_kernel_lock_for_each_source(
     }
 
 
+def test_generated_service_orders_jwks_migration_before_kernel_upgrade(
+    template_repository: Path, tmp_path: Path
+) -> None:
+    run_copy(str(template_repository), tmp_path, defaults=True, vcs_ref="HEAD", quiet=True)
+    guide = (tmp_path / "docs/template-operations.md").read_text()
+    migration = section(guide, "JWKS 來源與升級順序")
+    steps = re.findall(r"^\d+\. (.+)$", migration, re.MULTILINE)
+    assert [re.findall(r"`([^`]+)`", step) for step in steps] == [
+        ["issuer", "jwks_uri"],
+        ["JWT", "jwks_url", "JWT__JWKS_URL"],
+        ["copier update", "pyproject.toml", "uv.lock"],
+        [
+            "uv lock --upgrade-package fast-ddd-kernel",
+            "uv sync --frozen",
+            "make kernel-version",
+            "make check",
+        ],
+    ]
+    assert "HTTPS" in steps[0]
+    assert "HTTP" in steps[1]
+    assert "不跟隨" in migration
+    assert "重新導向" in migration
+    references = tmp_path / ".agents/skills/fast-ddd/references"
+    security = section(
+        (references / "rules/security.md").read_text(), "Authentication and authorization"
+    )
+    rules = [line for line in security.splitlines() if line.startswith("- JWKS source")]
+    assert len(rules) == 1
+    assert re.findall(r"`([^`]+)`", rules[0]) == [
+        "issuer",
+        "jwks_uri",
+        "JWT",
+        "JWT__JWKS_URL",
+        "docs/template-operations.md",
+    ]
+    assert "HTTPS" in rules[0]
+    assert "redirects" in rules[0]
+    recipe = section((references / "recipes/http-sql.md").read_text(), "Steps")
+    assert any(line.startswith("2. ") and "final HTTPS" in line for line in recipe.splitlines())
+
+
 def test_first_step_stops_on_a_version_mismatch_without_changes() -> None:
     _, body = frontmatter(SERVICE_SKILL)
     assert headings(body)[0] == "Step 1: Check the kernel version"

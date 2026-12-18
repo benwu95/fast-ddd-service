@@ -800,7 +800,7 @@ X-Trace-Id: 4bf92f3577b34da6a3ce929d0e0e4736
 
 - **JWT 驗證**（`fast_ddd_port`）：
   - 在第 12.6 節的 HTTP unit-of-work middleware 中驗證，驗證通過後才設定 organization id 等 context；這樣 context 在進入 router 之前就已經確定。不需要認證的路徑（health、OpenAPI 文件）由設定列出白名單。權限檢查（`require()`）仍是 endpoint 的 dependency，讀取 middleware 驗證過的 claims。
-  - 簽章金鑰從 JWKS URL 取得並快取；遇到未知的 `kid` 時重新取得，以支援金鑰輪替。
+  - 啟動時要求 JWKS 使用具有有效主機的絕對 HTTPS URL，含 loopback，拒絕內嵌帳密及片段。部署者依可信供應者資料核對 issuer 與最終金鑰位置。下載時驗證 TLS 憑證與主機名稱，不跟隨重新導向，成功解析後才更新快取；遇到未知的 `kid` 時重新取得，以支援金鑰輪替。
   - 函式庫：簽章驗證用 PyJWT（2.15）；JWKS 用 httpx2（2.13，pydantic 維護）的 async client 取得，由 kernel 自行快取。不用 PyJWT 內建的 `PyJWKClient`：它以同步的 urllib 取得 JWKS，快取過期時會阻塞 event loop。選 httpx2 而不是 httpx，是因為 Starlette 1.8 的 `TestClient` 已經提示 httpx 改用 httpx2（實測時的 deprecation warning），測試和正式程式碼用同一個 HTTP client。
   - 驗證 `iss`、`aud`、`exp`、`nbf`；演算法採白名單（例如 RS256、ES256），拒絕 `none`。
   - 失敗時依第 9.5 節回 401，並帶 `WWW-Authenticate`。

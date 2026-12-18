@@ -30,7 +30,7 @@ class JwksCache:
     """Signing keys by ``kid``; refetched when expired or when an unknown ``kid`` shows up."""
 
     def __init__(self, url: str, client: httpx2.AsyncClient, max_age_seconds: int) -> None:
-        self._url = url
+        self._url = JwtSettings.validate_jwks_url(url)
         self._client = client
         self._max_age = max_age_seconds
         self._keys: dict[str, jwt.PyJWK] = {}
@@ -43,7 +43,7 @@ class JwksCache:
         return self._keys.get(kid)
 
     async def _refresh(self) -> None:
-        response = await self._client.get(self._url, timeout=5.0)
+        response = await self._client.get(self._url, timeout=5.0, follow_redirects=False)
         response.raise_for_status()
         key_set = jwt.PyJWKSet.from_dict(cast(dict[str, Any], response.json()))
         self._keys = {key.key_id: key for key in key_set.keys if key.key_id}

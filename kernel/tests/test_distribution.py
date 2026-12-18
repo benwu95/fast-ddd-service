@@ -144,7 +144,7 @@ def create_app():
         service_name="http-sql-probe",
         database_url="postgresql+asyncpg://probe:probe@127.0.0.1:1/probe",
         jwt=JwtSettings(
-            issuer="probe", audience="probe", jwks_url="http://127.0.0.1:1/jwks.json",
+            issuer="probe", audience="probe", jwks_url="https://127.0.0.1:1/jwks.json",
             user_id_claim="sub", organization_id_claim="org", permissions_claim="scope",
             permissions_format="space_separated",
         ),

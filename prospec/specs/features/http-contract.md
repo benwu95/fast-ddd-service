@@ -1,7 +1,7 @@
 ---
 feature: http-contract
 status: active
-last_updated: 2026-12-12
+last_updated: 2026-12-18
 story_count: 1
 req_count: 3
 ---
@@ -41,13 +41,16 @@ req_count: 3
 ---
 
 #### REQ-KERNEL-005: 認證、權限與 API tenant 保護
-
 每個非明確公開的 API 在可信身份及權限下存取資料；身份設定缺失時服務拒絕啟動。
 
 - WHEN 請求需要身份或權限驗證，THEN JWT 驗證簽章、issuer、audience、到期／生效時間及允許演算法；缺少／無效 token 為對應 401 與 WWW-Authenticate，權限不足為 403，公開 health／文件依設定例外。
 - WHEN 取得 JWKS 或啟動身份設定，THEN JWKS 可非阻塞取得並快取，未知 kid 觸發更新；claim 名稱／格式需明確設定，缺少必要設定不以預設身份啟動。
 - WHEN 已驗證身份操作組織資源，THEN tenant 來自已驗證身份，body 不得覆寫 organization、doer、creator、status 等受保護欄位；跨組織資源回 404，batch 沿用對應單筆權限。
 - WHEN 部署服務的對外入口，THEN body 大小、TLS 與 rate limit 保持設計的 gateway 責任，測試與文件標明此部署前提，不虛構本服務已提供 gateway 保護。
+- WHEN 以 JWT JSON 或 JWT__JWKS_URL 載入有效的絕對 HTTPS 金鑰位置，THEN 保留其主機、有效連接埠、路徑與查詢參數。
+- WHEN 設定的 jwks_url 為 HTTP（含 loopback）、相對位置、主機或連接埠無效、含內嵌帳密或片段，THEN 讀取設定失敗，錯誤文字指出 jwks_url 並隱藏輸入，驗證過程不發出網路請求。
+- WHEN 建立 JWKS 快取，THEN 對金鑰位置套用與設定相同的 HTTPS 限制。
+- WHEN 服務以預設 HTTP client 下載 JWKS，THEN 驗證 TLS 憑證與主機名稱，驗證失敗時不採用該次金鑰或改用明文。金鑰下載請求停用自動轉址，收到轉址時不更新快取。
 
 ---
 
@@ -88,6 +91,7 @@ Client 可用共用的 Problem Details 契約處理 API、角色探針與自有 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-18 | require-jwks-https | MODIFIED REQ-KERNEL-005 | REQ-KERNEL-005 |
 | 2026-12-12 | fix-problem-etag | MODIFIED REQ-KERNEL-018 | REQ-KERNEL-018 |
 | 2026-12-11 | standardize-http-problem-details | ADDED REQ-KERNEL-018 | REQ-KERNEL-018 |
 | 2026-10-17 | replan-phase-one | 建立已驗收能力基準 | US-1, REQ-KERNEL-004, REQ-KERNEL-005 |

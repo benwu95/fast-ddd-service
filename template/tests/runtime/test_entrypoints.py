@@ -1,5 +1,4 @@
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -7,14 +6,14 @@ from pathlib import Path
 import pytest
 
 from app.task_worker import driver_dsn
-from tests.runtime.support import JWT_SETTINGS
+from tests.runtime.support import JWT_SETTINGS, environment_without_jwt
 
 EXAMPLE_ROOT = Path(__file__).resolve().parents[2]
 
 
 def environment() -> dict[str, str]:
     return {
-        **os.environ,
+        **environment_without_jwt(),
         "SERVICE_NAME": "example",
         "DATABASE_URL": "postgresql+asyncpg://user:secret@db.invalid:5432/example",
         "RABBITMQ_URL": "amqp://guest:guest@rabbitmq.invalid:5672/",
@@ -28,7 +27,12 @@ def environment() -> dict[str, str]:
 @pytest.mark.parametrize(
     "factory", ["app.main:create_app", "app.consumer:create_app"], ids=["api", "consumer"]
 )
-def test_factories_build_from_the_environment(factory: str) -> None:
+def test_factories_build_from_the_environment(
+    factory: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("JWT__JWKS_URL", "https://issuer.test/keys")
+    monkeypatch.setenv("Jwt__Jwks_Url", "http://legacy.test/jwks")
+    monkeypatch.setenv("Jwt", "inherited")
     module, name = factory.split(":")
     result = subprocess.run(
         [sys.executable, "-c", f"from {module} import {name}; print(type({name}()).__name__)"],

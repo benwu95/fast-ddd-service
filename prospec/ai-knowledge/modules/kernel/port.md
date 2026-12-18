@@ -11,6 +11,7 @@
 | `kernel/src/fast_ddd_port/problems.py` | Problem 與例外映射 |
 | `kernel/src/fast_ddd_port/problem_asgi.py` | UoW 與 vendor ASGI 入口共用的 HTTP frame 轉換 |
 | `kernel/src/fast_ddd_port/preconditions.py` | If-Match 與 OpenAPI 修正 |
+| `kernel/src/fast_ddd_port/settings.py` | JWT 來源與啟動驗證 |
 | `kernel/src/fast_ddd_port/auth.py` | JWT、JWKS 與 permission |
 | `kernel/src/fast_ddd_port/middleware.py` | Request context 與 provider scope |
 | `kernel/src/fast_ddd_port/subscriber.py` | Inbox、ack、retry 與 DLQ |
@@ -41,6 +42,7 @@
 - cron 以 system identity、無 organization 執行；跨組織查詢仍須明確豁免。
 - health 的角色 callback 只確認程序工作存活；DB timeout 不代表業務進度檢查。
 - 自訂 FastAPI parent mount 時，在子 app 明訂 `root_path` 為掛載前綴，使 OpenAPI 能解析使用該前綴的同文件 response 參照。
+- JWT JSON 與 JWT__JWKS_URL 共用 JwtSettings.validate_jwks_url。JwksCache 建構時重驗，只接受絕對 HTTPS 位置，禁止帳密和片段。下載不跟隨轉址，自訂 client 須保留憑證及主機名稱驗證。
 - JWT user／organization／permissions claim 拒絕錯誤型別，不以 str() 接受不合法身份。
 - Timestamp 的 UTC overflow 轉為 validation error；JSON Pointer 使用 RFC 6901 fragment escaping，root 為 #。
 - ETag 的 integer 轉換失敗沿既有 400 處理；不得讓 oversized digits 變成 500。

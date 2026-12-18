@@ -33,6 +33,8 @@ Placeholders as in `references/workflows/domain-command.md`. The example is batc
 
 ## Steps
 
+Before writing code, resolve the resource visibility policy in `references/rules/security.md`.
+
 1. Use case: `async def <command>_many(self, items: Sequence[BatchItem[<Aggregate>Id, P]], doer: User) -> BatchResult[<Aggregate>Id, <Aggregate>]` returning `await apply_batch(self._repository, <Aggregate>, items, lambda aggregate, payload: aggregate.<command>(payload, doer))`. `P` is the per-item argument (a `str` reason in the example; use a frozen dataclass for several). For a command without arguments, use `P = None`, `BatchItem(<Aggregate>Id(item.id), None, expected_version=...)` and `lambda aggregate, _: aggregate.<command>(doer)` (an unused `payload` name fails ruff ARG005); the controller's `single` then calls `self._use_case.<command>(item.id, item.expected_version, doer)`. `apply_batch` does `load_many(lock=True)` in id order, records missing ids as `not_found` and stale versions as `concurrency.etag_mismatch`, collects each `DomainError` per item and calls `save_many` once.
 2. Controller: read `doer = current_user()` once, then `return await run_batch(items, batch=lambda batch: self._use_case.<command>_many(batch, doer), single=lambda item: self._use_case.<command>(item.id, item.payload, item.expected_version, doer))`. `run_batch` owns the transaction or SAVEPOINT, dispatches events, falls back to one unit of work per item on an unexpected failure, and raises a lock conflict in the whole-batch phase as a request-level 409. An `EventChainLimitExceededError` is re-raised from the whole-batch phase; in the fallback it fails only its item when the batch is its own unit of work, and is re-raised when the batch is nested.
 3. Schemas: `Batch<Command>Item(RequestModel)` with `id: UUID`, `etag: str` and the command's arguments; `Batch<Command><Aggregates>Request(RequestModel)` with `items: Annotated[list[Batch<Command>Item], Field(min_length=1, max_length=MAX_BATCH_ITEMS)]`.
@@ -41,6 +43,8 @@ Placeholders as in `references/workflows/domain-command.md`. The example is batc
 6. Write the tests, then `make check`.
 
 ## Required tests
+
+Apply the Authorization tests in `references/rules/testing.md` to each operation below.
 
 - Round trips (`tests/adapter/test_<aggregate>_controller.py`): with an `EventBus()` that has no handlers, the statement count from `count_statements(engine)` is equal for N=1 and N=50. Follow `test_batch_void_round_trips_do_not_grow_with_the_batch` in `references/example/tests/adapter/test_invoice_controller.py`.
 - 207 results (`tests/port/test_<aggregate>_api.py`): one request mixing success (200 with `data` and the new `etag`), stale etag (412 `concurrency.etag_mismatch`), a domain rejection (409 with the domain code) and an unknown or other-organization id (404), in request order with `index`. Follow `test_batch_void_reports_each_item` in `references/example/tests/port/test_invoice_api.py`.

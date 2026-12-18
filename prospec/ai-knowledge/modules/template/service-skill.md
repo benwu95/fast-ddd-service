@@ -10,8 +10,8 @@
 
 | File | Purpose |
 |------|---------|
-| `template/.agents/skills/` | `.claude/skills` symlink 的目標。`fast-ddd/` 含 SKILL.md 索引、`references/`（workflows、rules、decisions、example、選用 recipes 如 `legacy-socketio.md`）與 `scripts/check_kernel_version.py` |
-| `example/tests/template/test_service_skill_contract.py` | skill 結構、引用與參考副本檢查 |
+| `template/.agents/skills/` | `.claude/skills` symlink 目標。見 `fast-ddd/SKILL.md` 與 `references/` 的 workflows、rules、decisions、example、recipes |
+| `example/tests/template/test_service_skill_contract.py` | 結構、引用、產物的授權指引與副本 |
 | `example/tests/template/test_http_sql_recipe.py` | 對生成服務套用 HTTP／PostgreSQL recipe，驗證 migrations、認證、資料庫故障與資源關閉 |
 | `example/tests/template/test_legacy_identity_recipe.py` | 對生成服務套用 legacy identity recipe，執行服務 `make check`，並驗證三種刻意差異使指名的服務測試失敗 |
 | `example/tests/template/brownfield_prometheus/` | 授權 scrape、worker 計數、雙程序及 pool 驗收 |
@@ -43,6 +43,7 @@
 4. 改 read projection 範例 → `example/tests/template/brownfield_read_projection/` → `make template-references` 同步兩份副本 → 以 `postgres:18` 驗證 SQL `NULL`／JSON `null`、快照隔離、`EXPLAIN ANALYZE` 與無探針 A/A + A/B，並在隔離生成服務以 `-c pytest.ini` 重跑。
 5. 改 PostgreSQL 寫入驗證 → `example/tests/template/brownfield_write_verification/` → 同步兩份 skill 副本 → 依 `references/rules/testing.md` 連結的指引驗證原 migrations、實際 bind、scope 與反向 writer 競爭。
 6. 改版本檢查 → `check_kernel_version.py` → `test_kernel_version_check.py`（含經 `make` 執行與非 UTF-8 locale）；腳本不在服務 lint 範圍，由根目錄 `tooling` 明確傳入 ruff 與 pyright。
+7. 改資源可見性 → `rules/security.md`、`rules/testing.md` 與對應 workflow → Invoice 逐條權限、共享與限本人測試。
 
 ## Pitfalls
 

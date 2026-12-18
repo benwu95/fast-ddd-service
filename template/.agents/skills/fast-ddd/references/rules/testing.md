@@ -21,6 +21,19 @@ For a repository that writes to an existing PostgreSQL schema, use the [`referen
 
 Place tests by layer like the reference: `tests/core/`, `tests/adapter/`, `tests/port/`, each with an `__init__.py` (the template ships only `tests/__init__.py` and `tests/runtime/`).
 
+## Authorization tests
+
+Use valid requests and an independent table of expected permissions from the approved policy. Keep anonymous 401 and cross-organization 404 cases. Test the selected policy with two users in the same organization who hold identical action permissions.
+
+| Case | Expected behavior |
+|---|---|
+| Organization sharing | Each user can list, count, read and change the other's shared records. |
+| Owner only | Each user sees only their records in items and total. Check get, PATCH, DELETE and commands for own and hidden records, including a stale version on a hidden record. |
+| Mixed batch | Include visible and hidden records together. Check each result and read back the hidden record as its owner. |
+| Missing permission | For every route remove only its required permission and expect 403 `auth.permission_denied`. Replay with only that permission and expect success. |
+
+For denied writes, compare the stored version, content and event history before and after. See `references/example/tests/port/test_invoice_api.py` for visibility and `references/example/tests/port/test_invoice_http_contract.py` for per-route authorization. The owner-only test uses fixed test ownership. Production policies must use trusted service data.
+
 ## Test infrastructure
 
 - Shared fixtures go in `tests/conftest.py`, port fixtures in `tests/port/conftest.py`, and test doubles and builders in `tests/support.py`. The template ships `tests/conftest.py` and `tests/support.py` empty; build all three from `references/example/tests/conftest.py`, `references/example/tests/port/conftest.py` and `references/example/tests/support.py`. When wiring adds a required `Settings` field, extend the root fixtures in the same change: set it with an autouse `monkeypatch.setenv` fixture in `tests/conftest.py`, as `reference_service_settings` does for `NOTIFICATION_URL`. Otherwise `tests/runtime/` cannot build `Settings`.

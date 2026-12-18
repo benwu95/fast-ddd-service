@@ -28,4 +28,22 @@ Source: design §10 (OWASP API Security Top 10 2023). The kernel enforces most o
 - Tokens travel in `Authorization: Bearer`, not cookies, so no CSRF protection is needed; switching to cookies requires CSRF protection and `SameSite` together.
 - CORS origins are listed explicitly in `cors_allow_origins`; never `*`.
 - A 500 never returns exception content; the middleware logs it with the trace id. Never log tokens, passwords or other secrets.
-- In tests, sign tokens with `TokenFactory` from `fast_ddd_port.testing` and an offline JWKS; see `references/example/tests/port/conftest.py`. API tests cover 401 and 403 (see `test_authentication_and_permissions` in `references/example/tests/port/test_invoice_api.py`, which checks one route of each) and assert that each route rejects a token without its own permission.
+- In tests, sign tokens with `TokenFactory` from `fast_ddd_port.testing` and an offline JWKS; see `references/example/tests/port/conftest.py`. Follow the Authorization tests in `references/rules/testing.md`.
+
+## Resource visibility
+
+Record the following four columns for each operation from the service requirements. If the scope or denial policy is unclear, ask the service owner before generating code. A permission authorizes an action. The resource policy determines which records it covers within the organization.
+
+For example, an owner-only expense service could use these rules for existing records. The denial column applies to an authenticated caller who holds the required permission.
+
+| Operation | Required permission | Visible resources | Denial |
+|---|---|---|---|
+| List and count | `expense:read` | Own expenses | Exclude from items and total |
+| Get | `expense:read` | Own expenses | 404 |
+| Update | `expense:update` | Own expenses | 404 |
+| Delete | `expense:delete` | Own expenses | 404 |
+
+- For organization sharing, the tenant filter covers the whole organization. Keep this policy for billing. Add ownership or membership constraints only when the requirements call for them.
+- On create, derive ownership from the verified principal or a trusted service relationship. Reject client attempts to assign protected fields. Treat reassignment as a separate authorized action.
+- For restricted resources, combine the tenant filter with the same visibility predicate for items and total before pagination, detail, and any write that uses that scope. Check every read used to merge a PATCH and recheck under lock before comparing versions or changing state. Protect mutable membership against concurrent revocation within the transaction.
+- Apply the operation's policy to each batch item, including fallback, and to custom queries. A denied write must leave data, version and events unchanged.

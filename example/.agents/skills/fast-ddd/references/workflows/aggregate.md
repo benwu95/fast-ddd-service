@@ -59,6 +59,8 @@ Copy the CRUD parts only; `InvoiceStatus`, `void`, `void_many`, `_ensure_active`
 
 ## Steps
 
+Before writing code, resolve the resource visibility policy in `references/rules/security.md`.
+
 1. Agree with the user on fields, which are Optional, invariants, unique constraints, and search/sort fields. Ask before inventing business rules.
 2. Domain: build `<Aggregate>` with keyword-only `__init__` that passes `id`, `organization_id`, `version`, `created_at`, `updated_at` to `AggregateRoot`. The factory takes `id`, `organization_id`, the content and `doer: User`, checks invariants first, then records `<Aggregate>Created`; `update(content, doer)` returns early when nothing changed, otherwise records `<Aggregate>Updated`; `delete(doer)` calls `mark_deleted()` and records `<Aggregate>Deleted` with whatever handlers need (the row is gone after flush).
 3. Errors: one class per invariant, named after the rule without an `Error` suffix, code `<context>.<aggregate>.<reason>`, `ErrorKind.INVALID` (422) or `ErrorKind.CONFLICT` (409) per "409 or 422" in `references/decisions.md`. Never define `not_found` or `already_exists`; the kernel derives them from `bounded_context` and the class name.
@@ -70,6 +72,8 @@ Copy the CRUD parts only; `InvoiceStatus`, `void`, `void_many`, `_ensure_active`
 9. Write the required tests, then run `make check`.
 
 ## Required tests
+
+Apply the Authorization tests in `references/rules/testing.md` to each operation below.
 
 - `tests/core/test_<aggregate>.py`: factory, update (including the no-op case) and delete record the right events; each invariant raises its `DomainError` with the expected params. Follow `references/example/tests/core/test_invoice.py`.
 - `tests/adapter/test_<aggregate>_repository.py` on testcontainers PostgreSQL: mapping round trip including child collections; `version`/`updated_at` advance only on real changes, including a child-only change, and are written back; other organizations cannot load it; locked loads use a fixed order; search filters, sorts and pages. Follow `references/example/tests/adapter/test_invoice_repository.py`.

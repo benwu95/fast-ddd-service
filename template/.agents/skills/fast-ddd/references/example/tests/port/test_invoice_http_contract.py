@@ -10,7 +10,7 @@ from fast_ddd_port.testing import TokenFactory
 from app.port.restful.billing.invoice_router import controller
 from app.port.restful.billing.invoice_schemas import InvoiceResponse
 from tests.port.test_invoice_api import auth, create, if_match, invoice_body
-from tests.support import FRONTEND
+from tests.support import ALL_PERMISSIONS, FRONTEND
 
 
 async def test_all_seven_operations_match_their_success_and_problem_contracts(
@@ -24,33 +24,88 @@ async def test_all_seven_operations_match_their_success_and_problem_contracts(
         for path in schema["paths"].values()
         for operation in path.values()
     }
-    headers = {**auth(tokens, organization_id), "Origin": FRONTEND}
-    created = await client.post("/invoices", json=invoice_body(), headers=headers)
-    invoice = created.json()
+    permissions = {
+        "listInvoices": "invoice:read",
+        "getInvoice": "invoice:read",
+        "createInvoice": "invoice:create",
+        "updateInvoice": "invoice:update",
+        "deleteInvoice": "invoice:delete",
+        "voidInvoice": "invoice:void",
+        "batchVoidInvoices": "invoice:void",
+    }
+    assert set(permissions.values()) == set(ALL_PERMISSIONS)
+    assert permissions.keys() == {
+        operation["operationId"]
+        for path, methods in schema["paths"].items()
+        if path == "/invoices" or path.startswith("/invoices/")
+        for operation in methods.values()
+    }
+    success: dict[str, httpx2.Response] = {}
+
+    def assert_unauthenticated(name: str, response: httpx2.Response) -> None:
+        assert response.status_code == 401
+        problem = Problem.model_validate(response.json())
+        assert problem.code == "auth.unauthenticated"
+        assert problem.trace_id == response.headers["X-Trace-Id"]
+        declared = operations[name]["responses"]["401"]
+        assert declared["content"] == {
+            "application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}},
+        }
+        assert response.headers["content-type"] == "application/problem+json"
+        assert "WWW-Authenticate" in declared["headers"]
+
+    async def check(
+        name: str,
+        method: str,
+        path: str,
+        body: dict[str, Any] | None = None,
+        etag: str | None = None,
+    ) -> None:
+        headers = {"Origin": FRONTEND}
+        if etag is not None:
+            headers["If-Match"] = etag
+        response = await client.request(method, path, json=body, headers=headers)
+        assert_unauthenticated(name, response)
+
+        permission = permissions[name]
+        others = [p for p in ALL_PERMISSIONS if p != permission]
+        denied = await client.request(
+            method, path, json=body, headers={**headers, **auth(tokens, organization_id, *others)}
+        )
+        assert (denied.status_code, denied.json()["code"]) == (403, "auth.permission_denied"), name
+        allowed = await client.request(
+            method,
+            path,
+            json=body,
+            headers={**headers, **auth(tokens, organization_id, permission)},
+        )
+        assert allowed.is_success, (name, allowed.text)
+        success[name] = allowed
+
+    await check("createInvoice", "POST", "/invoices", invoice_body())
+    invoice = success["createInvoice"].json()
     resource = f"/invoices/{invoice['id']}"
-    success: dict[str, httpx2.Response] = {"createInvoice": created}
-    success["listInvoices"] = await client.get("/invoices", headers=headers)
-    success["getInvoice"] = await client.get(resource, headers=headers)
-    success["updateInvoice"] = await client.patch(
-        resource,
-        json={"note": "updated"},
-        headers={**headers, "If-Match": '"1"'},
-    )
-    success["voidInvoice"] = await client.post(
+    await check("listInvoices", "GET", "/invoices")
+    await check("getInvoice", "GET", resource)
+    await check("updateInvoice", "PATCH", resource, {"note": "updated"}, invoice["etag"])
+    await check(
+        "voidInvoice",
+        "POST",
         f"{resource}/void",
-        json={"reason": "duplicate"},
-        headers={**headers, "If-Match": '"2"'},
+        {"reason": "duplicate"},
+        success["updateInvoice"].headers["ETag"],
     )
     batch_invoices = [await create(client, tokens, organization_id) for _ in range(2)]
     batch_order = list(reversed(batch_invoices))
-    success["batchVoidInvoices"] = await client.post(
+    await check(
+        "batchVoidInvoices",
+        "POST",
         "/invoices/batch-void",
-        json={
+        {
             "items": [
                 {"id": item["id"], "etag": item["etag"], "reason": "r"} for item in batch_order
             ],
         },
-        headers=headers,
     )
     batch = success["batchVoidInvoices"]
     assert batch.status_code == 207
@@ -58,10 +113,23 @@ async def test_all_seven_operations_match_their_success_and_problem_contracts(
         (item["index"], item["status"], item["data"]["id"]) for item in batch.json()["results"]
     ] == [(index, 200, item["id"]) for index, item in enumerate(batch_order)]
     deletable = await create(client, tokens, organization_id)
-    success["deleteInvoice"] = await client.delete(
+    await check(
+        "deleteInvoice",
+        "DELETE",
         f"/invoices/{deletable['id']}",
-        headers={**headers, "If-Match": '"1"'},
+        etag=deletable["etag"],
     )
+    assert success.keys() == permissions.keys()
+
+    before_validation: list[tuple[str, str, str, Any]] = [
+        ("updateInvoice", "PATCH", resource, {}),
+        ("deleteInvoice", "DELETE", resource, None),
+        ("voidInvoice", "POST", f"{resource}/void", {"reason": "r"}),
+        ("batchVoidInvoices", "POST", "/invoices/batch-void", {"items": []}),
+    ]
+    for name, method, path, body in before_validation:
+        assert_unauthenticated(name, await client.request(method, path, json=body))
+
     for name, response in success.items():
         declared = operations[name]["responses"][str(response.status_code)]
         assert response.headers["X-Trace-Id"]
@@ -88,29 +156,6 @@ async def test_all_seven_operations_match_their_success_and_problem_contracts(
         if response.status_code == 201:
             assert response.headers["Location"] == resource
             assert "Location" in declared["headers"]
-
-    requests: list[tuple[str, str, Any]] = [
-        ("listInvoices", "/invoices", None),
-        ("getInvoice", resource, None),
-        ("createInvoice", "/invoices", invoice_body()),
-        ("updateInvoice", resource, {}),
-        ("deleteInvoice", resource, None),
-        ("voidInvoice", f"{resource}/void", {"reason": "r"}),
-        ("batchVoidInvoices", "/invoices/batch-void", {"items": []}),
-    ]
-    methods = ["GET", "GET", "POST", "PATCH", "DELETE", "POST", "POST"]
-    for (name, path, body), method in zip(requests, methods, strict=True):
-        response = await client.request(method, path, json=body)
-        assert response.status_code == 401
-        problem = Problem.model_validate(response.json())
-        assert problem.code == "auth.unauthenticated"
-        assert problem.trace_id == response.headers["X-Trace-Id"]
-        declared = operations[name]["responses"]["401"]
-        assert declared["content"] == {
-            "application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}},
-        }
-        assert response.headers["content-type"] == "application/problem+json"
-        assert "WWW-Authenticate" in declared["headers"]
 
 
 @pytest.mark.parametrize("method", ["PATCH", "DELETE", "POST"])

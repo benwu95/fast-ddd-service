@@ -1,11 +1,17 @@
+from dataclasses import dataclass
 from typing import Any
 from uuid import UUID, uuid4
 
 import httpx2
+import pytest
+from fast_ddd.context import current_user
+from fast_ddd_adapter.orm import DomainEventModel
 from fast_ddd_port.testing import TokenFactory
-from sqlalchemy import text
+from sqlalchemy import ColumnElement, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.adapter.repository.billing.invoice_model import InvoiceModel
+from app.adapter.repository.billing.invoice_repository import InvoiceRepository
 from tests.conftest import Infrastructure
 from tests.support import ALL_PERMISSIONS
 
@@ -142,6 +148,175 @@ async def test_get_hides_other_organizations_and_bad_ids(
     assert own.json() == invoice
     assert (other.status_code, other.json()["code"]) == (404, "billing.invoice.not_found")
     assert (bad_id.status_code, bad_id.json()["code"]) == (404, "request.route_not_found")
+
+
+@dataclass(frozen=True)
+class VisibilityCase:
+    owner_only: bool
+    alice: dict[str, Any]
+    bob: dict[str, Any]
+    outside: dict[str, Any]
+    alice_headers: dict[str, str]
+    bob_headers: dict[str, str]
+    outside_headers: dict[str, str]
+
+
+@pytest.fixture(params=[False, True], ids=["shared", "owner-only"])
+async def visibility(
+    client: httpx2.AsyncClient,
+    tokens: TokenFactory,
+    organization_id: UUID,
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+) -> VisibilityCase:
+    owner_only = bool(request.param)
+    owners: dict[UUID, str] = {}
+
+    def headers(user: str, org: UUID = organization_id) -> dict[str, str]:
+        return tokens.authorization(organization_id=org, permissions=ALL_PERMISSIONS, user_id=user)
+
+    async def issue(user: str, org: UUID = organization_id) -> dict[str, Any]:
+        response = await client.post("/invoices", json=invoice_body(), headers=headers(user, org))
+        assert response.status_code == 201
+        invoice = response.json()
+        owners[UUID(invoice["id"])] = user
+        return invoice
+
+    alice = await issue("alice")
+    bob = await issue("bob")
+    outside_org = uuid4()
+    outside = await issue("alice", outside_org)
+    if owner_only:
+        # Billing has no owner column. This fixture models a fixed ownership relation.
+        tenant_conditions = InvoiceRepository.tenant_conditions
+
+        def visible(repository: InvoiceRepository) -> list[ColumnElement[bool]]:
+            ids = [key for key, owner in owners.items() if owner == current_user().id]
+            return [*tenant_conditions(repository), InvoiceModel.id.in_(ids)]
+
+        monkeypatch.setattr(InvoiceRepository, "tenant_conditions", visible)
+
+    return VisibilityCase(
+        owner_only,
+        alice,
+        bob,
+        outside,
+        headers("alice"),
+        headers("bob"),
+        headers("alice", outside_org),
+    )
+
+
+async def test_invoice_visibility(client: httpx2.AsyncClient, visibility: VisibilityCase) -> None:
+    alice, bob = visibility.alice, visibility.bob
+    for actor, own, other in (
+        (visibility.alice_headers, alice, bob),
+        (visibility.bob_headers, bob, alice),
+    ):
+        page = await client.get("/invoices", headers=actor)
+        assert page.status_code == 200
+        expected = {own["id"]} if visibility.owner_only else {own["id"], other["id"]}
+        assert page.json()["total"] == len(expected)
+        assert {item["id"] for item in page.json()["items"]} == expected
+        for invoice in (own, other, visibility.outside):
+            result = await client.get(f"/invoices/{invoice['id']}", headers=actor)
+            if invoice["id"] in expected:
+                assert result.status_code == 200
+                assert result.json() == invoice
+            else:
+                assert result.status_code == 404
+                assert result.json()["code"] == "billing.invoice.not_found"
+
+
+async def event_ids(factory: Factory, invoice: dict[str, Any]) -> set[UUID]:
+    async with factory() as session:
+        query = select(DomainEventModel.event_id).where(
+            DomainEventModel.aggregate_id == UUID(invoice["id"])
+        )
+        return set(await session.scalars(query))
+
+
+@pytest.mark.parametrize(
+    ("method", "suffix", "body", "status"),
+    [
+        ("PATCH", "", {"note": "changed"}, 200),
+        ("DELETE", "", None, 204),
+        ("POST", "/void", {"reason": "duplicate"}, 200),
+    ],
+)
+async def test_invoice_write_visibility(
+    client: httpx2.AsyncClient,
+    visibility: VisibilityCase,
+    session_factory: Factory,
+    method: str,
+    suffix: str,
+    body: dict[str, str] | None,
+    status: int,
+) -> None:
+    target = visibility.bob
+    path = f"/invoices/{target['id']}"
+    events = await event_ids(session_factory, target)
+    assert events
+    if visibility.owner_only:
+        for version in (target["etag"], '"999"'):
+            denied = await client.request(
+                method,
+                path + suffix,
+                json=body,
+                headers={**visibility.alice_headers, "If-Match": version},
+            )
+            assert denied.status_code == 404
+            assert denied.json()["code"] == "billing.invoice.not_found"
+            assert (await client.get(path, headers=visibility.bob_headers)).json() == target
+            assert await event_ids(session_factory, target) == events
+
+    actor = visibility.bob_headers if visibility.owner_only else visibility.alice_headers
+    allowed = await client.request(
+        method, path + suffix, json=body, headers={**actor, "If-Match": target["etag"]}
+    )
+    assert allowed.status_code == status
+    assert events < await event_ids(session_factory, target)
+
+
+async def test_batch_visibility(
+    client: httpx2.AsyncClient, visibility: VisibilityCase, session_factory: Factory
+) -> None:
+    alice, bob, outside = visibility.alice, visibility.bob, visibility.outside
+    before = await event_ids(session_factory, bob)
+    external = await event_ids(session_factory, outside)
+    response = await client.post(
+        "/invoices/batch-void",
+        json={
+            "items": [
+                {"id": item["id"], "etag": item["etag"], "reason": "duplicate"}
+                for item in (bob, alice, outside)
+            ]
+        },
+        headers=visibility.alice_headers,
+    )
+    assert response.status_code == 207
+    results = response.json()["results"]
+    assert [(item["index"], item["status"]) for item in results] == [
+        (0, 404 if visibility.owner_only else 200),
+        (1, 200),
+        (2, 404),
+    ]
+    assert results[1]["data"]["id"] == alice["id"]
+    assert results[1]["data"]["status"] == "voided"
+    assert results[2]["error"]["code"] == "billing.invoice.not_found"
+    result = await client.get(f"/invoices/{outside['id']}", headers=visibility.outside_headers)
+    assert result.status_code == 200
+    assert result.json() == outside
+    assert await event_ids(session_factory, outside) == external
+    if visibility.owner_only:
+        assert results[0]["error"]["code"] == "billing.invoice.not_found"
+        assert (
+            await client.get(f"/invoices/{bob['id']}", headers=visibility.bob_headers)
+        ).json() == bob
+        assert await event_ids(session_factory, bob) == before
+    else:
+        assert results[0]["data"]["status"] == "voided"
+        assert before < await event_ids(session_factory, bob)
 
 
 async def test_write_preconditions(

@@ -11,6 +11,7 @@ from threading import Thread
 from unittest.mock import patch
 
 from scripts.check_template import snapshot_repository as snapshot_repository
+from tests.runtime.support import environment_without_jwt
 
 ROOT = Path(__file__).resolve().parents[3]
 PYTHON_VERSION = "3.13.12"
@@ -21,7 +22,7 @@ KERNEL_TAG = f"v{KERNEL_VERSION}"
 
 
 def isolated_environment(**values: str) -> dict[str, str]:
-    environment = dict(os.environ)
+    environment = environment_without_jwt()
     for name in ("PYTHONPATH", "VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT"):
         environment.pop(name, None)
     environment.update(values)

@@ -37,7 +37,7 @@
 
 1. 改外層預設 → `template/` → generator 同步 example → root `make check`（含生成服務首次 pre-commit）。
 2. 改初始化規則 → copier.yml → 兩版更新／刪除重建／migration tests。改接管流程 → `brownfield-migration.md` 與 `example/tests/template/brownfield/` → 同步參考副本 → `test_brownfield_migration_recipe.py` 驗收獨立及共用 schema。
-3. 改角色 HTTP／runtime → `template/tests/runtime/` 與操作指引；維持 `runtime_cases.json`，以完整 Git pin 與 path 生成產物驗收。
+3. 改角色 HTTP／runtime → `template/tests/runtime/` 與操作指引；測試子程序先以 `environment_without_jwt()` 排除宿主 JWT 設定。維持 `runtime_cases.json`，以完整 Git pin 與 path 生成產物驗收。
 4. 改 drift → checker／snapshot owner → committed 差異、退役路徑與 dirty refusal 分別驗證；新增／退役骨架先更新 ownership 清單。
 5. 改驗收環境 → `support.PYTHON_VERSION` 與共享 fixtures → Git／path／容器回歸。
 6. 改既有服務的容器 recipe → 固定 lock 與附件 → 重跑 `check-lock.sh` 和兩平台 `smoke.sh` → 更新實測矩陣。
@@ -59,7 +59,7 @@
 
 ## Sub-Modules
 
-- [Service Skill](./service-skill.md) — 服務內 `fast-ddd` skill、opt-in recipe（含 Stream 必要派送）、生成驗收與 kernel 版本檢查。
+- [Service Skill](./service-skill.md) — 服務內 `fast-ddd` skill、opt-in recipe（含 Stream 必要派送）、JWKS 升級指引、生成驗收與 kernel 版本檢查。
 
 <!-- prospec:auto-end -->
 

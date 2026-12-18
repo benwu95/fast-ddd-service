@@ -6,16 +6,39 @@ from copier import run_copy
 from tests.template.support import run
 
 FACTORY_CHECK = """
+import asyncio
 import os
 import json
+import traceback
+from pydantic import ValidationError
 from unittest.mock import patch
 os.environ.update(SERVICE_NAME="empty", DATABASE_URL="postgresql+asyncpg://localhost/test",
     RABBITMQ_URL="amqp://guest:guest@localhost/", JWT=json.dumps(dict(
-    issuer="test", audience="test", jwks_url="http://localhost/jwks", user_id_claim="sub",
+    issuer="test", audience="test", jwks_url="https://localhost/jwks", user_id_claim="sub",
     organization_id_claim="org", permissions_claim="scope", permissions_format="list")))
-from app import bootstrap, main, consumer
+from app import bootstrap, main, consumer, task_worker
 from app.settings import Settings
 settings = Settings()
+with (
+    patch.dict(os.environ, JWT__JWKS_URL="http://localhost/keys?token=private-value"),
+    patch.object(main, "build_runtime") as api,
+    patch.object(main, "create_http_client") as client,
+    patch.object(consumer, "build_runtime") as broker,
+    patch.object(task_worker, "run_worker") as worker,
+):
+    for start in (main.create_app, consumer.create_app, lambda: asyncio.run(task_worker.main())):
+        try:
+            start()
+        except ValidationError as error:
+            assert error.errors()[0]["loc"] == ("jwt", "jwks_url")
+            assert "private-value" not in traceback.format_exc()
+        else:
+            raise AssertionError("expected invalid JWKS configuration to stop startup")
+    for factory in (api, client, broker, worker):
+        factory.assert_not_called()
+with patch.object(task_worker, "run_worker") as worker:
+    asyncio.run(task_worker.main())
+    worker.assert_awaited_once_with(settings)
 with patch.object(bootstrap, "wire_resources", side_effect=RuntimeError("assembly")):
     for module in (main, consumer):
         with patch.object(module, "configure_process") as telemetry:

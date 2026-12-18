@@ -12,7 +12,7 @@
 |------|---------|
 | `template/.agents/skills/` | `.claude/skills` symlink 的目標。`fast-ddd/` 含 SKILL.md 索引、`references/`（workflows、rules、decisions、example、選用 recipes 如 `legacy-socketio.md`）與 `scripts/check_kernel_version.py` |
 | `example/tests/template/test_service_skill_contract.py` | skill 結構、引用與參考副本檢查 |
-| `example/tests/template/test_http_sql_recipe.py` | 對生成服務套用 HTTP／PostgreSQL recipe，驗證 migrations、認證、資料庫故障與資源關閉 |
+| `example/tests/template/test_http_sql_recipe.py` | HTTP／PostgreSQL 產物驗收，含 migrations、JWKS TLS、認證、DB 故障與關閉 |
 | `example/tests/template/test_legacy_identity_recipe.py` | 對生成服務套用 legacy identity recipe，執行服務 `make check`，並驗證三種刻意差異使指名的服務測試失敗 |
 | `example/tests/template/brownfield_prometheus/` | 授權 scrape、worker 計數、雙程序及 pool 驗收 |
 | `example/tests/template/brownfield_http_policy/` | HTTP policy 的 ASGI 驗收來源 |

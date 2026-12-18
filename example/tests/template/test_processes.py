@@ -50,6 +50,8 @@ def test_runtime_environment_overrides_defaults_and_isolates_inherited_settings(
 ) -> None:
     for key in ("PYTHONPATH", "VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT", "JWT__ISSUER"):
         monkeypatch.setenv(key, "inherited")
+    monkeypatch.setenv("Jwt__Jwks_Url", "http://legacy.test/jwks")
+    monkeypatch.setenv("jwt", "inherited")
     infrastructure = cast(
         RuntimeInfrastructure, Mock(database_url="original-database", amqp_url="original-broker")
     )
@@ -60,6 +62,7 @@ def test_runtime_environment_overrides_defaults_and_isolates_inherited_settings(
     assert environment["WORKER_HEALTH_HOST"] == "0.0.0.0"
     assert environment["WORKER_HEALTH_PORT"] == "8080"
     assert environment["RABBITMQ_URL"] == "original-broker"
+    assert not {"Jwt__Jwks_Url", "jwt"} & environment.keys()
     assert json.loads(environment["JWT"])["issuer"] == "smoke"
     assert not {"PYTHONPATH", "VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT", "JWT__ISSUER"} & (
         environment.keys()

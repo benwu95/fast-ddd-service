@@ -62,7 +62,7 @@ from app import wiring
 from app.adapter.resources import Resources, configure_resources, resources
 from app.settings import Settings
 settings = Settings(service_name="empty", database_url="postgresql+asyncpg://localhost/test",
-    jwt=dict(issuer="test", audience="test", jwks_url="http://localhost/jwks", user_id_claim="sub",
+    jwt=dict(issuer="test", audience="test", jwks_url="https://localhost/jwks", user_id_claim="sub",
     organization_id_claim="org", permissions_claim="scope", permissions_format="list"))
 assert wiring.wire_resources(settings) == []
 assert wiring.wire_events(EventBus()) is None

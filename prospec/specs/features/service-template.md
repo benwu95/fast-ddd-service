@@ -1,7 +1,7 @@
 ---
 feature: service-template
 status: active
-last_updated: 2026-12-12
+last_updated: 2026-12-18
 story_count: 12
 req_count: 34
 ---
@@ -213,6 +213,9 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 - WHEN skill 依工作流程產生程式碼，THEN 可載入分層、時間、序列化、路由、status code 與錯誤代碼、命名、資安規則與決策紀錄的 reference。
 - WHEN Claude Code、Codex 或 agy 以自動觸發或手動呼叫載入 skill，THEN 能讀取 `references/` 下的檔案。
 - WHEN 在新產生的服務中依工作流程新增 bounded context，THEN 產出通過服務的 `make check`。
+- WHEN 新增 aggregate 或擴充其指令、批次操作，THEN 工作流程要求逐操作確認必要權限、資料範圍與拒絕結果，未知共享政策時先向服務擁有者釐清。
+- WHEN 依需求驗收組織共享與限本人政策，THEN 使用同組織且具有相同操作權限的兩個身分，確認共享資料可共用、限本人時清單與總數、單筆查詢、修改、刪除和既有批次逐筆遵守限制，拒絕的寫入不改資料或新增事件，跨組織仍不可見。
+- WHEN 檢視新服務的授權規則及參考副本，THEN 取得同步的政策與測試指引，Invoice 七條路由均依獨立預期權限表以合法請求、有效身分且只缺必要權限驗證 403 與 `auth.permission_denied`，保留匿名 401、成功與跨組織 404 測試。
 
 #### REQ-TEMPLATE-025: brownfield PostgreSQL 原生寫入驗證
 `fast-ddd` 的測試規則提供可重跑的 brownfield PostgreSQL 寫入契約與鎖定範例。
@@ -528,6 +531,7 @@ Python 開發者可產生不含範例業務、具有自有環境且不含 agent 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-18 | require-aggregate-authorization | MODIFIED REQ-TEMPLATE-011 | REQ-TEMPLATE-011 |
 | 2026-12-12 | extend-shared-schema-takeover | MODIFIED REQ-TEMPLATE-015 | REQ-TEMPLATE-015 |
 | 2026-12-12 | guard-legacy-socketio | MODIFIED REQ-TEMPLATE-031 | REQ-TEMPLATE-031 |
 | 2026-12-12 | verify-stream-recovery | MODIFIED REQ-TEMPLATE-032 | REQ-TEMPLATE-032 |

@@ -70,6 +70,13 @@ class JwtSettings(BaseModel):
             pass
         raise ValueError("jwks_url must be an absolute HTTPS URL without credentials or a fragment")
 
+    @field_validator("jwks_cache_seconds")
+    @classmethod
+    def validate_jwks_cache_seconds(cls, seconds: int) -> int:
+        if seconds <= 0:
+            raise ValueError("jwks_cache_seconds must be positive")
+        return seconds
+
 
 class KernelSettings(BaseSettings):
     """Settings the kernel needs; a service's own settings class inherits from this.

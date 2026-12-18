@@ -44,7 +44,14 @@ req_count: 3
 每個非明確公開的 API 在可信身份及權限下存取資料；身份設定缺失時服務拒絕啟動。
 
 - WHEN 請求需要身份或權限驗證，THEN JWT 驗證簽章、issuer、audience、到期／生效時間及允許演算法；缺少／無效 token 為對應 401 與 WWW-Authenticate，權限不足為 403，公開 health／文件依設定例外。
-- WHEN 取得 JWKS 或啟動身份設定，THEN JWKS 可非阻塞取得並快取，未知 kid 觸發更新；claim 名稱／格式需明確設定，缺少必要設定不以預設身份啟動。
+- WHEN 載入身份設定，THEN claim 名稱／格式需明確設定，缺少必要設定不以預設身份啟動。JWKS 快取有效秒數預設 300，設定與直接建構快取都拒絕非正秒數。
+- WHEN 同一快取冷啟動、超過有效期或查詢未知 kid，THEN 依更新間隔非阻塞取得並快取 JWKS，同時需要更新的查詢共用一次邏輯更新。有效命中不等候更新，各驗證器獨立計算，不按查無的 kid 累積紀錄。
+- WHEN 更新成功，THEN 整批替換金鑰，從完成起經過 5 秒與快取有效秒數的較小值後，第一個需要更新的查詢可再更新。期間查無金鑰不重新下載、不延後時限，依無效 token 處理。
+- WHEN 更新失敗或整輪更新遭取消，THEN 從結束起退避 5 秒，不延長舊金鑰有效期。有效命中仍可用，其他需要更新的查詢在退避期間按上游故障處理，HTTP 回 500，Socket.IO 拒絕連線。退避結束後依需求重試。
+- WHEN 同一輪仍有其他等待者，THEN 任一請求取消（含發起者）只結束自己的等待。最後一位離開時取消尚未完成的更新並等待清理，期間不啟動另一輪。
+- WHEN 使用預設 HTTP transport 取得 JWKS，THEN 每次邏輯更新因網路錯誤或逾時最多傳送三次，收到 HTTP 失敗回應不因狀態碼重試。
+- WHEN 供應者發布新 kid 且可取得最新 JWKS，THEN 到達可更新時間後的第一次必要更新即可採用新金鑰。每個 token 均需通過簽章與 claims 驗證，缺失或過期金鑰不建立 principal。
+- WHEN 生成服務操作文件，THEN 說明更新及退避間隔、在途時間與下一次需求、各程序及部署上限、預先發布與重疊保留金鑰、非正有效秒數的遷移，以及更新 kernel 和 lock 的步驟。
 - WHEN 已驗證身份操作組織資源，THEN tenant 來自已驗證身份，body 不得覆寫 organization、doer、creator、status 等受保護欄位；跨組織資源回 404，batch 沿用對應單筆權限。
 - WHEN 部署服務的對外入口，THEN body 大小、TLS 與 rate limit 保持設計的 gateway 責任，測試與文件標明此部署前提，不虛構本服務已提供 gateway 保護。
 - WHEN 以 JWT JSON 或 JWT__JWKS_URL 載入有效的絕對 HTTPS 金鑰位置，THEN 保留其主機、有效連接埠、路徑與查詢參數。
@@ -91,6 +98,7 @@ Client 可用共用的 Problem Details 契約處理 API、角色探針與自有 
 
 | Date | Change | Impact | Stories/REQs |
 |------|--------|--------|-------------|
+| 2026-12-18 | bound-jwks-refresh | MODIFIED REQ-KERNEL-005 | REQ-KERNEL-005 |
 | 2026-12-18 | require-jwks-https | MODIFIED REQ-KERNEL-005 | REQ-KERNEL-005 |
 | 2026-12-12 | fix-problem-etag | MODIFIED REQ-KERNEL-018 | REQ-KERNEL-018 |
 | 2026-12-11 | standardize-http-problem-details | ADDED REQ-KERNEL-018 | REQ-KERNEL-018 |

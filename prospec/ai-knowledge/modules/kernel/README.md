@@ -43,7 +43,7 @@
 ## Sub-Modules
 - [Core](./core.md) — domain、context 與集合操作。
 - [Adapter](./adapter.md) — 交易與取消測試、ORM、訊息與 task enqueue。
-- [Port](./port.md) — JWT／JWKS 信任設定、HTTP、MQ 與 worker wrappers。
+- [Port](./port.md) — JWT／JWKS 信任設定與更新、HTTP、MQ 與 worker wrappers。
 - [Devtools](./devtools.md) — 靜態品質工具。
 - [Realtime Push](./realtime.md) — commit 後推播、Socket.IO 認證與 room 權限。
 <!-- prospec:auto-end -->

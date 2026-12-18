@@ -263,6 +263,7 @@ def test_template_update_renders_the_new_kernel_version_without_upgrading_depend
 
     assert (service / guide).read_text() == current_guide
     assert "## JWKS 來源與升級順序" in current_guide
+    assert "## JWKS 金鑰輪替" in current_guide
     answers = yaml.safe_load((service / ".copier-answers.yml").read_text())
     assert "kernel_version" not in answers
     assert answers["_commit"] == NEW_REVISION

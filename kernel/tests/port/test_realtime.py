@@ -131,13 +131,21 @@ async def test_foreign_signature_and_expired_token_are_refused(
 async def test_unreachable_jwks_refuses_with_service_unavailable(
     tokens: TokenFactory, amqp_url: str
 ) -> None:
-    failing = JwtVerifier(
-        JWT_SETTINGS,
-        httpx2.AsyncClient(transport=httpx2.MockTransport(lambda _: httpx2.Response(500))),
-    )
-    async with running_app(tokens, amqp_url, verifier=failing) as running:
-        problem = await refused(running.url, {"token": tokens.token(organization_id=uuid4())})
-    assert problem["code"] == "server.unavailable"
+    requests: list[httpx2.Request] = []
+
+    def unavailable(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        return httpx2.Response(500)
+
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(unavailable)) as client:
+        failing = JwtVerifier(JWT_SETTINGS, client)
+        async with running_app(tokens, amqp_url, verifier=failing) as running:
+            for _ in range(2):
+                problem = await refused(
+                    running.url, {"token": tokens.token(organization_id=uuid4())}
+                )
+                assert problem["code"] == "server.unavailable"
+    assert len(requests) == 1
 
 
 async def test_connection_joins_its_own_organization_and_user_rooms(

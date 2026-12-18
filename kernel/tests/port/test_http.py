@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from fast_ddd_adapter.orm import DomainEventModel
+from fast_ddd_port.auth import JwtVerifier
 from fast_ddd_port.http import install_kernel
 from fast_ddd_port.middleware import UnitOfWorkMiddleware
 from fast_ddd_port.problem_asgi import ProblemResponseSender, serve_problem_http
@@ -84,6 +85,30 @@ async def test_authentication_failures_are_401_with_challenge(
         f"/orders/{uuid4()}", headers=auth(tokens, organization_id, expires_in=-120)
     )
     assert expired.json()["code"] == "auth.token_expired"
+
+
+async def test_jwks_unavailable_stays_internal_error_during_backoff(tokens: TokenFactory) -> None:
+    requests: list[httpx2.Request] = []
+
+    def unavailable(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        return httpx2.Response(503)
+
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(unavailable)) as client:
+        app = UnitOfWorkMiddleware(
+            FastAPI(),
+            verifier=JwtVerifier(JWT_SETTINGS, client),
+            session_factory=Mock(),
+            public_paths=[],
+        )
+        async with httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=app), base_url="http://test"
+        ) as http:
+            for _ in range(2):
+                response = await http.get("/orders", headers=auth(tokens, uuid4()))
+                assert response.status_code == 500
+                assert response.json()["code"] == "server.internal_error"
+    assert len(requests) == 1
 
 
 async def test_missing_permission_is_403(

@@ -31,6 +31,9 @@ def test_generated_project_declares_its_kernel_source(
         vcs_ref="HEAD",
         data={"service_name": "orders-service", "kernel_source": source},
     )
+    guide = (tmp_path / "docs/template-operations.md").read_text()
+    assert guide.count("## JWKS 金鑰輪替\n") == 1
+    assert guide == (ROOT / "template/docs/template-operations.md").read_text()
     project = tomllib.loads((tmp_path / "pyproject.toml").read_text())
     assert project["project"]["name"] == "orders-service"
     dependency = project["tool"]["uv"]["sources"]["fast-ddd-kernel"]

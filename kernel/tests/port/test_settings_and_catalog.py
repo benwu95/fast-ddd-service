@@ -13,9 +13,11 @@ from pydantic import ValidationError
 from fast_ddd.errors import DomainError, ErrorKind
 from fast_ddd.serialization import to_json
 from fast_ddd_devtools.error_catalog import build_catalog, main
+from fast_ddd_port.auth import JwksCache
 from fast_ddd_port.models import MessageModel, RequestModel, ResponseModel
 from fast_ddd_port.problems import domain_problem, install_problem_handlers
 from fast_ddd_port.settings import KernelSettings, load_settings
+from tests.port.app_under_test import JWT_SETTINGS
 
 
 def test_settings_fail_without_jwt_claim_names() -> None:
@@ -36,6 +38,32 @@ def test_settings_fail_without_jwt_claim_names() -> None:
         "permissions_claim",
         "permissions_format",
     }
+
+
+@pytest.mark.parametrize("nested", [False, True])
+@pytest.mark.parametrize("ttl", [None, 1, 0, -1])
+def test_jwks_cache_lifetime_from_settings(nested: bool, ttl: int | None) -> None:
+    jwt = JWT_SETTINGS.model_dump(exclude={"jwks_cache_seconds"})
+    env = {"SERVICE_NAME": "svc", "DATABASE_URL": "postgresql+asyncpg://x/y"}
+    if ttl is not None:
+        if nested:
+            env["JWT__JWKS_CACHE_SECONDS"] = str(ttl)
+        else:
+            jwt["jwks_cache_seconds"] = ttl
+    env["JWT"] = json.dumps(jwt)
+    with patch.dict(os.environ, env, clear=True):
+        if ttl is None or ttl > 0:
+            assert load_settings(KernelSettings).jwt.jwks_cache_seconds == (ttl or 300)
+        else:
+            with pytest.raises(ValidationError, match="jwks_cache_seconds"):
+                load_settings(KernelSettings)
+
+
+@pytest.mark.parametrize("ttl", [0, -1])
+async def test_direct_jwks_cache_rejects_nonpositive_ttl(ttl: int) -> None:
+    async with httpx2.AsyncClient() as client:
+        with pytest.raises(ValueError, match="jwks_cache_seconds"):
+            JwksCache(JWT_SETTINGS.jwks_url, client, ttl)
 
 
 def test_catalog_lists_kernel_domain_and_aggregate_codes(tmp_path: Path) -> None:
